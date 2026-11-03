@@ -33,7 +33,7 @@
         </div>
         <div class="row">
           <div class="col-6 showcase-label">Source of record</div>
-          <div class="col-6 showcase-value" id="physical-object-source"><%= presenter.idigbio_uuid.present? ? 'iDigBio' : '' %></div>
+          <div class="col-6 showcase-value" id="physical-object-source"><%= presenter.source_of_record_url.present? ? link_to(presenter.source_of_record, presenter.source_of_record_url, target: '_blank') : presenter.source_of_record %></div>
         </div>
       <% else %>
         <div class="row">

@@ -126,12 +126,9 @@ class BiologicalSpecimen < Morphosource::Works::Base
     other_taxonomies.reject{|taxonomy| taxonomy.trusted == ["Yes"] || taxonomy.gbif_key.present? }
   end
 
+  # "Source" facet and sort value in the specimen lists
   def record_source
-    if idigbio_uuid.present?
-      'iDigBio Aggregator'
-    else
-      'User Created'
-    end
+    Morphosource::SpecimenSources.stored_source_for(self)&.aggregator_label || 'User Created'
   end
 
 

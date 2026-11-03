@@ -69,4 +69,20 @@ RSpec.describe Morphosource::SpecimenSources::IDigBioSource, :vcr do
       end
     end
   end
+
+  describe 'display attributes' do
+    it 'links to a record and a recordset' do
+      expect(source.record_url('8cfe8d15')).to eq('https://www.idigbio.org/portal/records/8cfe8d15')
+      expect(source.dataset_url('rs1')).to eq('https://www.idigbio.org/portal/recordsets/rs1')
+    end
+
+    it 'names the specimen fields holding its IDs' do
+      expect(source.record_id_field).to eq(:idigbio_uuid)
+      expect(source.dataset_id_field).to eq(:idigbio_recordset_id)
+    end
+
+    it 'labels the Source facet value' do
+      expect(source.aggregator_label).to eq('iDigBio Aggregator')
+    end
+  end
 end

@@ -38,16 +38,10 @@ module Hyrax
       end
 
       def generated_link_from_bso(bso)
-        value = ''
-        link = ''
-        if bso.idigbio_uuid&.first.present?
-          value = 'iDigBio'
-          link = "https://www.idigbio.org/portal/records/#{bso.idigbio_uuid&.first}"
-        else 
-          value = 'User Created'
-        end
-          
-        attribute_value_to_html(value, link)
+        source = Morphosource::SpecimenSources.stored_source_for(bso)
+        return attribute_value_to_html('User Created', '') unless source
+
+        attribute_value_to_html(source.label, bso.remote_record_url)
       end
 
       private

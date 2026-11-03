@@ -16,11 +16,47 @@ RSpec.describe 'Morphosource::SolrDocumentBehavior', type: :model do
         expect(document.idigbio_url).to eq("https://www.idigbio.org/portal/records/idigbioid")
       end
     end
+    context 'record has a gbif occurrence key' do
+      let(:attributes) { { "remote_source_tesim" => ['gbif'], "gbif_occurrence_key_tesim" => ['5146756742'] } }
+
+      it 'returns a link to the gbif occurrence' do
+        expect(document.object_record_source).to eq("<a href=\"https://www.gbif.org/occurrence/5146756742\">GBIF</a>")
+      end
+
+      it 'returns the raw gbif url' do
+        expect(document.remote_record_url).to eq("https://www.gbif.org/occurrence/5146756742")
+      end
+    end
+
+    context 'record has ids from both sources' do
+      let(:attributes) do
+        { "remote_source_tesim" => ['gbif'],
+          "gbif_occurrence_key_tesim" => ['5146756742'],
+          "idigbio_uuid_tesim" => ['idigbioid'] }
+      end
+
+      it 'links to the source the metadata was imported from' do
+        expect(document.object_record_source).to eq("<a href=\"https://www.gbif.org/occurrence/5146756742\">GBIF</a>")
+      end
+    end
+
+    context 'remote_source is set but the record id is missing' do
+      let(:attributes) { { "remote_source_tesim" => ['gbif'] } }
+
+      it 'names the source without an empty link' do
+        expect(document.object_record_source).to eq("GBIF")
+      end
+    end
+
     context 'record does not have an idigbio id' do
       let(:attributes)  { { } }
 
       it 'returns user created' do
         expect(document.object_record_source).to eq("User Created")
+      end
+
+      it 'has no remote record url' do
+        expect(document.remote_record_url).to eq("")
       end
     end
   end

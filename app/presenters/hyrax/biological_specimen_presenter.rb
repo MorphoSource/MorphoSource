@@ -9,6 +9,7 @@ module Hyrax
       :original_location, :periodic_time, :provenance_details, :provenance_name, :state_province,
       :tgn_label, :vouchered, :idigbio_recordset_id, :idigbio_uuid, :is_type_specimen,
       :occurrence_id, :sex, :geographic_coordinates,
+      :gbif_occurrence_key, :gbif_dataset_key, :remote_source,
       to: :solr_document
 
     delegate :taxonomies, :taxonomies_titles, :canonical_taxonomy_object, :trusted_taxonomies,

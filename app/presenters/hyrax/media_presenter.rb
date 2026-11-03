@@ -504,12 +504,19 @@ module Hyrax
     end
 
     #
-    # If physical object has an iDigBio UUID, source is iDigBio
+    # The remote source the physical object's metadata was imported from
     #
     # @return [String] Source of external record
     #
     def source_of_record
-      idigbio_uuid.present? ? "iDigBio" : ""
+      physical_object&.remote_record_source&.label || ""
+    end
+
+    #
+    # @return [String] Public page for the physical object's record at its source
+    #
+    def source_of_record_url
+      physical_object&.remote_record_url || ""
     end
 
     ### PROCESSING EVENT FIELDS AND METHODS ###

@@ -66,6 +66,16 @@ RSpec.describe Morphosource::RemoveCollectionAccessGrantsJob do
       expect(InheritPermissionsJob).to have_been_enqueued.exactly(:once)
     end
 
+    it 'still copies permissions to FileSets for a Media that already lost the groups' do
+      allow(ActiveFedora::Base).to receive(:find).and_call_original
+      allow(ActiveFedora::Base).to receive(:find).with(unrelated.id).and_return(unrelated)
+      expect(unrelated).not_to receive(:save!)
+
+      described_class.perform_now(collection_id: collection_id, work_id: unrelated.id)
+
+      expect(InheritPermissionsJob).to have_been_enqueued.with(unrelated)
+    end
+
     it 'does not save a record that has none of the collection groups' do
       allow(ActiveFedora::Base).to receive(:find).and_call_original
       allow(ActiveFedora::Base).to receive(:find).with(unrelated.id).and_return(unrelated)

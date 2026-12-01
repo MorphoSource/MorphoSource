@@ -43,13 +43,13 @@ module Morphosource
       groups = self.class.group_names(collection_id)
       Array(work_id).each do |id|
         work = ActiveFedora::Base.find(id)
-        next if (granted_groups(work) & groups).empty?
-
-        work.edit_groups -= groups
-        work.download_groups -= groups
-        work.read_groups -= groups
-        work.discover_groups -= groups
-        work.save!
+        if (granted_groups(work) & groups).any?
+          work.edit_groups -= groups
+          work.download_groups -= groups
+          work.read_groups -= groups
+          work.discover_groups -= groups
+          work.save!
+        end
         InheritPermissionsJob.perform_later(work) if work.is_a? Media
       rescue ActiveFedora::ObjectNotFoundError, Ldp::Gone
         Rails.logger.warn("[RemoveCollectionAccessGrantsJob] #{id} could not be loaded from Fedora; " \

@@ -71,12 +71,13 @@ module Morphosource
         result[:data].present? ? to_record(result[:data]) : nil
       end
 
-      def record_url(uuid)
-        "https://www.idigbio.org/portal/records/#{uuid}"
+      # iDigBio's portal no longer has record or recordset pages, so iDigBio IDs are shown as plain text
+      def record_url(_uuid)
+        nil
       end
 
-      def dataset_url(recordset_id)
-        "https://www.idigbio.org/portal/recordsets/#{recordset_id}"
+      def dataset_url(_recordset_id)
+        nil
       end
 
       # Search GBIF using the lowest-level provider taxonomic ranks

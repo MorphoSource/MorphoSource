@@ -47,11 +47,12 @@ module Morphosource
         raise NotImplementedError
       end
 
+      # @return [String, nil] public page for one of this source's records, nil when the source has none
       def record_url(id)
         raise NotImplementedError
       end
 
-      # @return [String] public page for one of this source's datasets
+      # @return [String, nil] public page for one of this source's datasets, nil when the source has none
       def dataset_url(dataset_id)
         raise NotImplementedError
       end

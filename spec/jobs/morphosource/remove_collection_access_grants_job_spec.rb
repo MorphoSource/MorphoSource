@@ -42,6 +42,20 @@ RSpec.describe Morphosource::RemoveCollectionAccessGrantsJob do
       expect(described_class).to have_been_enqueued.with(collection_id: collection_id, work_id: match_array([media.id, specimen.id]))
     end
 
+    it 'logs a FileSet with no parent Media instead of enqueueing it' do
+      allow(Rails.logger).to receive(:warn)
+
+      described_class.enqueue_for(collection_id)
+
+      expect(Rails.logger).to have_received(:warn).with(/fileset001/)
+    end
+
+    it 'enqueues the parent Media of a FileSet that still grants the collection groups' do
+      ActiveFedora::SolrService.add({ id: 'parent001', has_model_ssim: ['Media'], file_set_ids_ssim: ['fileset001'] }, commit: true)
+
+      expect(described_class.enqueue_for(collection_id)).to contain_exactly(media.id, specimen.id, 'parent001')
+    end
+
     it 'enqueues nothing when no record grants the collection groups' do
       expect(described_class.enqueue_for('gone001')).to be_empty
       expect(described_class).not_to have_been_enqueued

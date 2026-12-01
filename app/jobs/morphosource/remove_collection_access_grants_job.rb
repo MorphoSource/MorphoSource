@@ -2,18 +2,65 @@ module Morphosource
   class RemoveCollectionAccessGrantsJob < ApplicationJob
     queue_as Hyrax.config.update_slow_queue_name
 
+    BATCH_SIZE = 100
+
+    ACCESS_TYPES = %w[edit read download discover].freeze
+
+    # FileSets follow their Media through InheritPermissionsJob; Valkyrie FileSets can't be
+    # loaded through ActiveFedora here.
+    FILE_SET_MODELS = %w[FileSet Hyrax::FileSet].freeze
+
+    # Enqueues grant removal for every record still granting the collection's groups, members or not.
+    #
+    # @param collection_id [String]
+    # @return [Array<String>] the ids enqueued
+    def self.enqueue_for(collection_id)
+      ids = granted_record_ids(collection_id)
+      ids.each_slice(BATCH_SIZE) { |batch| perform_later(collection_id: collection_id, work_id: batch) }
+      ids
+    end
+
+    # @param collection_id [String]
+    # @return [Array<String>]
+    def self.group_names(collection_id)
+      ::Collection::DEFAULT_GROUP_ROLES.map { |role| "#{collection_id}_#{role}" }
+    end
+
+    def self.granted_record_ids(collection_id)
+      groups = group_names(collection_id).map { |group| "\"#{group}\"" }.join(' OR ')
+      grants = ACCESS_TYPES.map { |type| "#{type}_access_group_ssim:(#{groups})" }.join(' OR ')
+      file_sets = FILE_SET_MODELS.map { |model| "\"#{model}\"" }.join(' OR ')
+
+      Morphosource::SolrService.new.get_docs(
+        '*:*', fq: [grants, "-has_model_ssim:(#{file_sets})", "-id:#{collection_id}"], fl: 'id'
+      ).map { |doc| doc['id'] }
+    end
+    private_class_method :granted_record_ids
+
     def perform(collection_id: nil, work_id: nil)
       return false if collection_id.blank? || work_id.blank?
 
-      groups = ::Collection::DEFAULT_GROUP_ROLES.map{|r| "#{collection_id}_#{r}"}
+      groups = self.class.group_names(collection_id)
       Array(work_id).each do |id|
         work = ActiveFedora::Base.find(id)
+        next if (granted_groups(work) & groups).empty?
+
         work.edit_groups -= groups
         work.download_groups -= groups
         work.read_groups -= groups
+        work.discover_groups -= groups
         work.save!
         InheritPermissionsJob.perform_later(work) if work.is_a? Media
+      rescue ActiveFedora::ObjectNotFoundError, Ldp::Gone
+        Rails.logger.warn("[RemoveCollectionAccessGrantsJob] #{id} could not be loaded from Fedora; " \
+                          "#{collection_id} grants left in place")
       end
+    end
+
+    private
+
+    def granted_groups(work)
+      work.edit_groups + work.download_groups + work.read_groups + work.discover_groups
     end
   end
 end

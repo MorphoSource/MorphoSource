@@ -15,6 +15,7 @@ class Collection < ActiveFedora::Base
 
   after_destroy :reindex_collection_members
   after_destroy :destroy_default_groups, if: :type_assigns_groups?
+  after_destroy :remove_access_grants, if: :type_assigns_groups?
 
   MANAGE_GROUP_ROLES = %w[managers].freeze
   # editors group grants members ability to edit works in the collection, but not to edit collection metadata or grant permissions
@@ -347,6 +348,10 @@ class Collection < ActiveFedora::Base
 
     def destroy_default_groups
       user_groups.compact.each(&:destroy)
+    end
+
+    def remove_access_grants
+      Morphosource::RemoveCollectionAccessGrantsJob.enqueue_for(id)
     end
 
     def add_date_uploaded

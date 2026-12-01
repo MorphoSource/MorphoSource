@@ -114,6 +114,7 @@ en:
         remove_member:
           title: Remove from %{collection_type}
           confirm: Removing this work will not remove it from MorphoSource, only from this %{collection_type}. Are you sure you want to remove this work from the %{collection_type}?
+      deleted_title: "Deleted collection %{id}"
       my:
         fund_codes:
           header: 'Fund Codes'

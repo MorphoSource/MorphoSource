@@ -2,15 +2,17 @@ class UpdateSpecimensFromIdigbioJob < Hyrax::ApplicationJob
 
   queue_as Hyrax.config.update_medium_queue_name
 
-  # @param limit [Integer, String, nil] check only the first N specimens, for timing a run without the full corpus.
-  #   Anything that is not a positive integer checks every specimen, since the cron passes a second argument
-  #   that predates this one.
+  # specimens checked per run; at GBIF's rate limit (~9.5s per specimen) this finishes in about a day
+  DEFAULT_LIMIT = 10_000
+
+  # @param limit [Integer, String, nil] specimens checked per run. Anything that is not a positive integer uses
+  #   DEFAULT_LIMIT, since the cron passes a second argument that predates this one.
   def perform(save_work=false, force_update=false, limit=nil)
     counts = Hash.new(0)
     sources = Hash.new(0)
     fields = Hash.new(0)
     started = Time.now
-    specimen_result(limit.to_s[/\A[1-9]\d*\z/]&.to_i).each do |hit|      
+    specimen_result(limit.to_s[/\A[1-9]\d*\z/]&.to_i || DEFAULT_LIMIT).each do |hit|
       counts[:checked] += 1
       # A failed higher-priority source skips the specimen this week instead of switching it to a lower-priority source
       service = Morphosource::IDigBioGetMetadataService.new(hit, skip_on_source_error: true)
@@ -43,10 +45,12 @@ class UpdateSpecimensFromIdigbioJob < Hyrax::ApplicationJob
     Rails.logger.info "UpdateSpecimensFromIdigbioJob fields that would change: #{tally_text(fields)}"
   end
 
-  def specimen_result(limit = nil)
-    qry = "has_model_ssim:BiologicalSpecimen"
-    fields = "id, occurrence_id_tesim, organization_id_tesim, canonical_taxonomy_tesim, taxonomy_id_tesim, idigbio_uuid_tesim, idigbio_recordset_id_tesim, vouchered_tesim, institution_code_tesim, collection_code_tesim, catalog_number_tesim, related_url_tesim, creator_tesim, periodic_time_tesim, original_location_tesim, sex_tesim, latitude_tesim, longitude_tesim, remote_source_tesim, gbif_occurrence_key_tesim, gbif_dataset_key_tesim" 
-    ActiveFedora::SolrService.query(qry, rows: limit || 999999, fl: fields)
+  # Specimens with an occurrence ID and no GBIF record yet, one limit-sized slice per week so that successive runs cover them all
+  def specimen_result(limit = DEFAULT_LIMIT)
+    qry = "has_model_ssim:BiologicalSpecimen AND occurrence_id_tesim:* AND -gbif_occurrence_key_tesim:*"
+    fields = "id, occurrence_id_tesim, organization_id_tesim, canonical_taxonomy_tesim, taxonomy_id_tesim, idigbio_uuid_tesim, idigbio_recordset_id_tesim, vouchered_tesim, institution_code_tesim, collection_code_tesim, catalog_number_tesim, related_url_tesim, creator_tesim, periodic_time_tesim, original_location_tesim, sex_tesim, latitude_tesim, longitude_tesim, remote_source_tesim, gbif_occurrence_key_tesim, gbif_dataset_key_tesim"
+    slices = ActiveFedora::SolrService.query(qry, rows: 999999, fl: fields, sort: 'id asc').each_slice(limit).to_a
+    slices.empty? ? [] : slices[(Time.now.to_i / 1.week.to_i) % slices.size]
   end
 
   private

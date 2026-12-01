@@ -42,6 +42,30 @@ RSpec.describe UpdateSpecimensFromIdigbioJob do
       expect(result["periodic_time_tesim"]).to eq(["time_1"])
       expect(result["original_location_tesim"]).to eq(["location_1"])
     end
+
+    context 'with specimens that are already linked to GBIF or have no occurrence ID' do
+      let!(:gbif_bso) { BiologicalSpecimen.create(title: ['GBIF BSO'], occurrence_id: ['occurrence_2'], gbif_occurrence_key: ['123']) }
+      let!(:no_oid_bso) { BiologicalSpecimen.create(title: ['No OID BSO']) }
+
+      it 'returns only specimens with an occurrence ID and no GBIF key' do
+        expect(subject.specimen_result.map { |doc| doc['id'] }).to eq([bso.id])
+      end
+    end
+
+    context 'when there are more specimens than the limit' do
+      let!(:bso_2) { BiologicalSpecimen.create(title: ['BSO 2'], occurrence_id: ['occurrence_2']) }
+      let!(:bso_3) { BiologicalSpecimen.create(title: ['BSO 3'], occurrence_id: ['occurrence_3']) }
+      let(:ids_in_order) { [bso, bso_2, bso_3].map(&:id).sort }
+
+      it 'checks a different slice each week until every specimen is covered' do
+        allow(Time).to receive(:now).and_return(Time.at(0))
+        expect(subject.specimen_result(2).map { |doc| doc['id'] }).to eq(ids_in_order.first(2))
+        allow(Time).to receive(:now).and_return(Time.at(1.week.to_i))
+        expect(subject.specimen_result(2).map { |doc| doc['id'] }).to eq(ids_in_order.last(1))
+        allow(Time).to receive(:now).and_return(Time.at(2.weeks.to_i))
+        expect(subject.specimen_result(2).map { |doc| doc['id'] }).to eq(ids_in_order.first(2))
+      end
+    end
   end
 
   describe "#deep_normalize_for_job" do
@@ -77,15 +101,15 @@ RSpec.describe UpdateSpecimensFromIdigbioJob do
       allow(Rails.logger).to receive(:info)
     end
 
-    it 'checks only the first N specimens when given a limit' do
+    it 'checks at most N specimens when given a limit' do
       allow(subject).to receive(:specimen_result).with(5).and_return([hit])
       allow(service).to receive(:call).and_return(nil)
       subject.perform(true, false, 5)
       expect(Rails.logger).to have_received(:info).with(/1 checked/)
     end
 
-    it 'checks every specimen when the limit is not a positive integer' do
-      allow(subject).to receive(:specimen_result).with(nil).and_return([hit])
+    it 'uses the default limit when the limit is not a positive integer' do
+      allow(subject).to receive(:specimen_result).with(described_class::DEFAULT_LIMIT).and_return([hit])
       allow(service).to receive(:call).and_return(nil)
       subject.perform(true, false, 'true')
       expect(Rails.logger).to have_received(:info).with(/1 checked/)

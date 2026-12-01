@@ -33,6 +33,17 @@ module Morphosource
       # seconds; short so a slow source falls through to the next one
       LOOKUP_TIMEOUT = 5
 
+      # Search term => iDigBio record query field
+      # see: https://github.com/idigbio/idigbio-search-api/wiki/Index-Fields#record-query-fields
+      SEARCH_MAPPING = {
+        'occurrence_id' => 'occurrenceid',
+        'institution_code' => 'institutioncode',
+        'collection_code' => 'collectioncode',
+        'catalog_number' => 'catalognumber',
+        'taxonomy_genus' => 'genus',
+        'taxonomy_species' => 'specificepithet'
+      }.freeze
+
       def key
         :idigbio
       end
@@ -51,6 +62,23 @@ module Morphosource
 
       def dataset_id_field
         :idigbio_recordset_id
+      end
+
+      def org_dataset_property
+        :recordset_id
+      end
+
+      def search(params, limit: SEARCH_LIMIT)
+        query = SEARCH_MAPPING.each_with_object({}) do |(term, field), rq|
+          value = params[term].to_s.strip
+          rq[field] = value if value.present?
+        end
+        return [] if query.empty?
+
+        result = Morphosource::IDigBio.search(query, limit, timeout: SEARCH_TIMEOUT)
+        raise SourceError, result[:message] unless result[:status] == :success
+
+        Array(result[:data]).map { |idb| to_search_hit(idb) }
       end
 
       def find_by_occurrence_id(occurrence_id)
@@ -87,6 +115,22 @@ module Morphosource
       end
 
       private
+
+        def to_search_hit(idb)
+          data = idb['data'] || {}
+          SearchHit.new(
+            source: self,
+            id: idb['uuid'],
+            dataset_id: idb.dig('indexTerms', 'recordset'),
+            occurrence_id: data['dwc:occurrenceID'],
+            institution_code: data['dwc:institutionCode'],
+            collection_code: data['dwc:collectionCode'],
+            catalog_number: data['dwc:catalogNumber'],
+            scientific_name: [data['dwc:genus'], data['dwc:specificEpithet']].compact.join(' ').presence ||
+                             data['dwc:scientificName'],
+            basis_of_record: data['dwc:basisOfRecord']
+          )
+        end
 
         def to_record(idb)
           Record.new(

@@ -1,0 +1,58 @@
+<%# One specimen record source search hit. Locals: hit (SpecimenSources::SearchHit), local_matcher %>
+<% existing = local_matcher&.match_for(hit) %>
+<% codes = specimen_hit_codes(hit) %>
+<% other_sources = hit.duplicates.uniq(&:source_key) %>
+<li class="po-search-item <%= 'is-in-morphosource' if existing %>">
+  <div class="po-search-item-body">
+    <div class="po-search-item-heading">
+      <%= specimen_source_badge(hit.source_key, hit.source_label) %>
+      <span class="po-search-item-title"><%= hit.catalog_number || hit.occurrence_id || hit.id %></span>
+    </div>
+    <% if codes.present? || hit.basis_of_record_label %>
+      <div class="po-search-item-subtitle">
+        <%= [codes.presence, hit.basis_of_record_label].compact.join(' · ') %>
+      </div>
+    <% end %>
+    <% if hit.scientific_name %>
+      <div class="po-search-item-taxon"><em><%= hit.scientific_name %></em></div>
+    <% end %>
+    <% if hit.occurrence_id %>
+      <div class="po-search-item-occurrence" title="<%= hit.occurrence_id %>">
+        <span class="po-search-item-label"><%= t('morphosource.submission.po_search.occurrence_id') %></span>
+        <code><%= hit.occurrence_id %></code>
+      </div>
+    <% end %>
+    <% if hit.url.present? || other_sources.any? %>
+      <div class="po-search-item-links">
+        <% if hit.url.present? %>
+          <%= link_to hit.url, target: '_blank', rel: 'noopener' do %>
+            <%= t('morphosource.submission.po_search.view_at', source: hit.source_label) %>
+            <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+          <% end %>
+        <% end %>
+        <% other_sources.each do |duplicate| %>
+          <%= specimen_source_link(duplicate.url, class: 'po-search-also-in',
+                                   title: t('morphosource.submission.po_search.also_in_title', source: duplicate.source_label)) do %>
+            <i class="fas fa-clone" aria-hidden="true"></i>
+            <%= t('morphosource.submission.po_search.also_in', source: duplicate.source_label) %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+  <div class="po-search-item-action">
+    <% if existing %>
+      <span class="po-search-existing">
+        <i class="fas fa-check-circle" aria-hidden="true"></i>
+        <%= t('morphosource.submission.po_search.already_in_morphosource') %>
+      </span>
+      <a href="#" data-object-id="<%= existing.id %>" data-organization-id="<%= existing['organization_id_tesim']&.first || '' %>" class="btn btn-outline-primary btn-sm use-morphosource-object">
+        <%= t('morphosource.submission.po_search.use_existing') %>
+      </a>
+    <% else %>
+      <a href="#" data-source="<%= hit.source_key %>" data-record-id="<%= hit.id %>" data-dataset="<%= hit.dataset_id %>" class="btn btn-primary btn-sm import-remote-record">
+        <%= t('morphosource.submission.po_search.import') %>
+      </a>
+    <% end %>
+  </div>
+</li>

@@ -32,5 +32,9 @@ module Morphosource
 
       self.for(key)
     end
+
+    def self.known?(key)
+      key.present? && SOURCES.key?(key.to_s.to_sym)
+    end
   end
 end

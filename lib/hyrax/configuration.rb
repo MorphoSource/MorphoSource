@@ -739,7 +739,7 @@ module Hyrax
     #   Remote sources to import specimen metadata from, in priority order.
     attr_writer :specimen_record_sources
     def specimen_record_sources
-      @specimen_record_sources ||= [:idigbio]
+      @specimen_record_sources ||= [:gbif]
     end
 
     # @!attribute [w] update_medium_queue_name

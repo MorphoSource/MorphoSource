@@ -14,6 +14,10 @@ RSpec.describe Morphosource::SpecimenSources do
         .to eq([Morphosource::SpecimenSources::GbifSource, Morphosource::SpecimenSources::IDigBioSource])
     end
 
+    it 'defaults to GBIF only' do
+      expect(Hyrax::Configuration.new.specimen_record_sources).to eq([:gbif])
+    end
+
     it 'raises for an unknown source key' do
       Hyrax.config.specimen_record_sources = [:nope]
       expect { described_class.configured }.to raise_error(KeyError)

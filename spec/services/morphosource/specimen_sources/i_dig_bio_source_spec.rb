@@ -11,7 +11,7 @@ RSpec.describe Morphosource::SpecimenSources::IDigBioSource, :vcr do
       record = source.find_by_id(uuid)
       expect(record.id).to eq(uuid)
       expect(record.source_label).to eq('iDigBio')
-      expect(record.url).to eq("https://www.idigbio.org/portal/records/#{uuid}")
+      expect(record.url).to be_nil
       expect(record.specimen_params['idigbio_uuid']).to eq(uuid)
       expect(record.specimen_params).to have_key('idigbio_recordset_id')
       expect(record.specimen_params['vouchered']).to eq('Yes')
@@ -71,9 +71,9 @@ RSpec.describe Morphosource::SpecimenSources::IDigBioSource, :vcr do
   end
 
   describe 'display attributes' do
-    it 'links to a record and a recordset' do
-      expect(source.record_url('8cfe8d15')).to eq('https://www.idigbio.org/portal/records/8cfe8d15')
-      expect(source.dataset_url('rs1')).to eq('https://www.idigbio.org/portal/recordsets/rs1')
+    it 'has no record or recordset pages to link to' do
+      expect(source.record_url('8cfe8d15')).to be_nil
+      expect(source.dataset_url('rs1')).to be_nil
     end
 
     it 'names the specimen fields holding its IDs' do

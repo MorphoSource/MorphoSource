@@ -35,7 +35,12 @@
 
   <% if presenter.class.method_defined?(:source_of_record) && presenter.source_of_record.present? %>
     <div class="text-muted">
-      Record imported from external source <span class="showcase-link"><a target="_blank" href="<%= presenter.source_of_record_url %>"><%= presenter.source_of_record %></a></span>
+      Record imported from external source
+      <% if presenter.source_of_record_url.present? %>
+        <span class="showcase-link"><a target="_blank" href="<%= presenter.source_of_record_url %>"><%= presenter.source_of_record %></a></span>
+      <% else %>
+        <%= presenter.source_of_record %>
+      <% end %>
     </div>
   <% end %>
 </div>

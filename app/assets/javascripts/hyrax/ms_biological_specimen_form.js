@@ -281,7 +281,11 @@ $( document ).ready(function() {
         modal.querySelector('#institution-code').textContent = result.institution_code || '';
         modal.querySelector('#collection-code').textContent = result.collection_code || '';
         modal.querySelector('#catalog-number').textContent = result.catalog_number || '';
-        modal.querySelector('#idb-link').href = result.record_url;
+        if (result.record_url) {
+          modal.querySelector('#idb-link').href = result.record_url;
+        } else {
+          modal.querySelector('#idb-link').removeAttribute('href');
+        }
         modal.querySelectorAll('.remote-source-label').forEach((el) => { el.textContent = result.source_label; });
 
         if (result.taxonomy?.provider) {

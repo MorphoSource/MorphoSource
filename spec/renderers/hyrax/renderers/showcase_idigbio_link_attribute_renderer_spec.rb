@@ -11,10 +11,9 @@ RSpec.describe Hyrax::Renderers::ShowcaseIdigbioLinkAttributeRenderer do
         .to include('https://www.gbif.org/occurrence/5146756742', '>GBIF</a>')
     end
 
-    it 'links an iDigBio-imported specimen to its record page' do
+    it 'shows iDigBio without a link' do
       document = SolrDocument.new('idigbio_uuid_tesim' => ['8cfe8d15'])
-      expect(renderer.generated_link_from_bso(document))
-        .to include('https://www.idigbio.org/portal/records/8cfe8d15', '>iDigBio</a>')
+      expect(renderer.generated_link_from_bso(document)).to eq('<span>iDigBio</span>')
     end
 
     it 'shows User Created without a link' do

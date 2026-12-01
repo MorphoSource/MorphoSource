@@ -8,8 +8,12 @@ RSpec.describe 'Morphosource::SolrDocumentBehavior', type: :model do
     context 'record has an idigbio id' do
       let(:attributes) { { "idigbio_uuid_tesim"=> ['idigbioid'] } }
 
-      it 'returns a link to the idigbio id' do
-        expect(document.object_record_source).to eq("<a href=\"https://www.idigbio.org/portal/records/idigbioid\">iDigBio</a>")
+      it 'names iDigBio without a link' do
+        expect(document.object_record_source).to eq("iDigBio")
+      end
+
+      it 'has no remote record url' do
+        expect(document.remote_record_url).to eq("")
       end
 
       it 'returns the raw idigbio url' do

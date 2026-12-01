@@ -23,7 +23,7 @@ module Morphosource
       return "" unless source
 
       record_id = Array(send(source.record_id_field)).first
-      record_id.present? ? source.record_url(record_id) : ""
+      record_id.present? ? source.record_url(record_id).to_s : ""
     end
 
     def idigbio_url

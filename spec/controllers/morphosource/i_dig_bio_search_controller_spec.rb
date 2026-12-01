@@ -35,7 +35,7 @@ RSpec.describe Morphosource::IDigBioSearchController, type: :controller do
           'source' => 'idigbio',
           'source_label' => 'iDigBio',
           'record_id' => 'uuid1',
-          'record_url' => 'https://www.idigbio.org/portal/records/uuid1',
+          'record_url' => nil,
           'candidate_count' => 1
         )
       end

@@ -50,6 +50,39 @@ RSpec.describe BatchSubmissionTools::Ms2Batch::Manifest do
   describe "Manifest object" do
     subject(:manifest) { BatchSubmissionTools::Ms2Batch::Manifest.new(**base_args.merge(input_path: input_path)) }
 
+    # The fixture's first row has an occurrence ID, which the manifest imports through the Resolver.
+    # Stub the lookup with a canned remote record so these specs test the manifest, not a live remote source.
+    let(:remote_record) do
+      instance_double(
+        Morphosource::SpecimenSources::Record,
+        specimen_params: {
+          "idigbio_uuid" => "92cb764f-9c2b-485e-adec-4d19e81c520f",
+          "idigbio_recordset_id" => "0220907a-0463-4ae0-8a0b-77f5e80fff40",
+          "vouchered" => "Yes",
+          "institution_code" => "YPM",
+          "collection_code" => "VP",
+          "catalog_number" => "YPM VP 033191",
+          "occurrence_id" => "urn:uuid:21f5b097-ffb7-4821-9a79-deb3656d8b28",
+          "related_url" => ["http://collections.peabody.yale.edu/search/Record/YPM-VP-033191"],
+          "creator" => ["Louis S. Leakey, Mary D. Leakey"],
+          "periodic_time" => ["Lower Pleistocene"],
+          "original_location" => "Tanzania"
+        },
+        taxonomy_param_sets: {
+          provider: { "taxonomy_kingdom" => "Animalia", "taxonomy_class" => "Mammalia" },
+          gbif: {}
+        }
+      )
+    end
+    let(:resolver) { instance_double(Morphosource::SpecimenSources::Resolver) }
+
+    before do
+      allow(Morphosource::SpecimenSources::Resolver).to receive(:new).and_return(resolver)
+      allow(resolver).to receive(:find_by_occurrence_id).and_return(
+        Morphosource::SpecimenSources::Resolver::Result.new(status: :found, record: remote_record, candidates: [remote_record])
+      )
+    end
+
     it 'responds to owner' do
       expect(subject).to respond_to(:owner)
     end

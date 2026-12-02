@@ -209,6 +209,10 @@ class SubmissionsController < ApplicationController
 
     if @submission.remote_record_id.present? && Morphosource::SpecimenSources.known?(@submission.remote_record_source)
       record, selected_record = resolve_selected_remote_record
+      if record.nil?
+        # The record couldn't be fetched (e.g. a timeout), empty specimen created and user warned via flash message
+        @remote_import_failed_source = Morphosource::SpecimenSources.for(@submission.remote_record_source)
+      end
 
       # What taxonomy does this specimen have? Do they exist in MS2 or create them?
       linker = Morphosource::SpecimenSources::TaxonomyLinker.call(record&.taxonomy_param_sets)
@@ -271,6 +275,7 @@ class SubmissionsController < ApplicationController
       end
     end
     reindex_catalog_works
+    log_remote_import_failure
 
     redirect_to main_app.hyrax_media_path(@submission.media_id, locale: 'en'), notice: flash_message, alert: alert_message if @submission.media_id
   end
@@ -280,7 +285,12 @@ class SubmissionsController < ApplicationController
   end
 
   def alert_message
-    I18n.t("morphosource.media.alert.browse_everything") if ( params[:selected_files].present? && params[:uploaded_files].present? )
+    alerts = []
+    alerts << I18n.t("morphosource.media.alert.browse_everything") if ( params[:selected_files].present? && params[:uploaded_files].present? )
+    if @remote_import_failed_source
+      alerts << I18n.t('morphosource.submission.remote_import_failed', source: @remote_import_failed_source.label)
+    end
+    alerts.join(' ').presence
   end
 
   def new_taxonomy_create(params)
@@ -714,6 +724,15 @@ class SubmissionsController < ApplicationController
 
     result = resolver.find_by_occurrence_id(selected_record.occurrence_id)
     [result.found? ? result.record : selected_record, selected_record]
+  end
+
+  # So a specimen created without its selected remote record's details can be found and fixed
+  def log_remote_import_failure
+    return unless @remote_import_failed_source
+
+    Rails.logger.error "SubmissionsController#create: #{@remote_import_failed_source.label} record " \
+                       "#{@submission.remote_record_id} couldn't be retrieved, so specimen " \
+                       "#{@submission.biological_specimen_id} was created without its details"
   end
 
   # The non-blank search form fields for a physical object type, without their prefix,

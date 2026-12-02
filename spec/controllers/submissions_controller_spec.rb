@@ -493,6 +493,25 @@ RSpec.describe SubmissionsController, type: :controller do
         end
       end
 
+      context 'when the selected record cannot be retrieved' do
+        before do
+          allow(resolver).to receive(:find_by_id).with('gbif', '42').and_return(nil)
+          allow(Rails.logger).to receive(:error)
+        end
+
+        it 'alerts the user and logs that the specimen was created without its details' do
+          create_with('gbif', '42')
+          expect(controller.alert_message).to include("couldn't retrieve the GBIF record you selected")
+          expect(Rails.logger).to have_received(:error).with(/GBIF record 42 couldn't be retrieved/)
+        end
+      end
+
+      it 'does not alert when the selected record is retrieved' do
+        allow(resolver).to receive(:find_by_id).with('gbif', '42').and_return(gbif_record)
+        create_with('gbif', '42')
+        expect(controller.alert_message).to be_nil
+      end
+
       it 'ignores a selection from an unknown source' do
         expect(Morphosource::SpecimenSources::Resolver).not_to receive(:new)
         create_with('nope', '1')

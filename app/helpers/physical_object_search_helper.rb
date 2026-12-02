@@ -52,11 +52,9 @@ module PhysicalObjectSearchHelper
   # [label, url] for each specimen record source a MorphoSource specimen is linked to, e.g. [["GBIF", "https://..."]];
   # url is nil when the source has no public record page
   def specimen_source_links(doc)
-    BiologicalSpecimen::REMOTE_RECORD_ID_FIELDS.filter_map do |source_key, (record_id_field, _dataset_field)|
-      next unless Morphosource::SpecimenSources.known?(source_key)
-      record_id = Array(doc["#{record_id_field}_tesim"]).first
+    Morphosource::SpecimenSources.all.filter_map do |source|
+      record_id = Array(doc["#{source.record_id_field}_tesim"]).first
       next if record_id.blank?
-      source = Morphosource::SpecimenSources.for(source_key)
       [source.label, source.record_url(record_id)]
     end
   end

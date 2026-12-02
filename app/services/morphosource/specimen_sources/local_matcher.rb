@@ -28,26 +28,20 @@ module Morphosource
 
         def matches?(doc, hit)
           return true if hit.occurrence_key && occurrence_keys(doc).include?(hit.occurrence_key)
-          field = record_id_field(hit.source_key)
-          field.present? && Array(doc["#{field}_tesim"]).include?(hit.id)
+          Array(doc["#{hit.source.record_id_field}_tesim"]).include?(hit.id)
         end
 
         def occurrence_keys(doc)
           Array(doc['occurrence_id_ssim'] || doc['occurrence_id_tesim']).map { |id| id.to_s.strip.downcase }
         end
 
-        # e.g. 'gbif_occurrence_key'; the first of the source's remote ID fields is its record ID
-        def record_id_field(source_key)
-          ::BiologicalSpecimen::REMOTE_RECORD_ID_FIELDS[source_key.to_s]&.first
-        end
-
         def matching_docs
           clauses = []
           occurrence_ids = hits.map(&:occurrence_id).compact.uniq
           clauses << terms_clause('occurrence_id_ssim', occurrence_ids) if occurrence_ids.any?
-          hits.group_by(&:source_key).each do |source_key, source_hits|
-            field = record_id_field(source_key)
-            clauses << terms_clause("#{field}_tesim", source_hits.map(&:id).uniq) if field.present?
+          hits.group_by(&:source_key).each_value do |source_hits|
+            field = source_hits.first.source.record_id_field
+            clauses << terms_clause("#{field}_tesim", source_hits.map(&:id).uniq)
           end
           return [] if clauses.empty?
 

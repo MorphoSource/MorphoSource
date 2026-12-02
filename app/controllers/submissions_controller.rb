@@ -224,7 +224,8 @@ class SubmissionsController < ApplicationController
       specimen_params = record&.specimen_params || {}
       # The selected record is the same occurrence, so keep its IDs when another source supplied the metadata
       if record && selected_record && record.source_key != selected_record.source_key
-        selected_id_fields = BiologicalSpecimen::REMOTE_RECORD_ID_FIELDS.fetch(selected_record.source_key.to_s, [])
+        selected_source = selected_record.source
+        selected_id_fields = [selected_source.record_id_field, selected_source.dataset_id_field].map(&:to_s)
         specimen_params = specimen_params.merge(selected_record.specimen_params.slice(*selected_id_fields))
       end
       params[:biological_specimen] = ActionController::Parameters.new(specimen_params)

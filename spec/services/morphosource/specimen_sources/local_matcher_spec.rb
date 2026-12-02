@@ -66,15 +66,42 @@ RSpec.describe Morphosource::SpecimenSources::LocalMatcher do
 
     expect(solr).to have_received(:get_docs).once do |query, args|
       expect(query).to start_with('has_model_ssim:BiologicalSpecimen AND (')
-      expect(query).to include('occurrence_id_ssim:("urn\:catalog\:MVZ\:Bird\:1")')
+      expect(query).to include('occurrence_id_tesim:("urn\:catalog\:MVZ\:Bird\:1")')
       expect(query).to include('gbif_occurrence_key_tesim:("5146756742" OR "42")')
       expect(query).to include('idigbio_uuid_tesim:("uuid\-1")')
-      expect(args).to eq(rows: 6)
+      expect(args).to eq(rows: described_class::MAX_MATCHING_DOCS)
     end
   end
 
   it 'does not query Solr without hits' do
     described_class.new([])
     expect(solr).not_to have_received(:get_docs)
+  end
+
+  context 'with a specimen indexed in Solr' do
+    let(:conn) { ActiveFedora::SolrService.instance.conn }
+    let(:stored_occurrence_id) { 'urn:catalog:MVZ:Bird:178506' }
+
+    before do
+      allow(Morphosource::SolrService).to receive(:new).and_call_original
+      conn.add(id: 'local-matcher-spec-1', has_model_ssim: ['BiologicalSpecimen'],
+               occurrence_id_ssim: [stored_occurrence_id], occurrence_id_tesim: [stored_occurrence_id])
+      conn.commit
+    end
+
+    after do
+      conn.delete_by_id('local-matcher-spec-1')
+      conn.commit
+    end
+
+    it 'finds it when the hit occurrence ID differs only in case' do
+      gbif_hit = hit(gbif, '5146756742', stored_occurrence_id.downcase)
+      expect(described_class.new([gbif_hit]).match_for(gbif_hit)&.id).to eq('local-matcher-spec-1')
+    end
+
+    it 'does not match a different occurrence ID that shares its words' do
+      gbif_hit = hit(gbif, '1', "#{stored_occurrence_id}:a")
+      expect(described_class.new([gbif_hit]).match_for(gbif_hit)).to be_nil
+    end
   end
 end

@@ -6,6 +6,10 @@ module Morphosource
     class LocalMatcher
       include SolrHelper
 
+      # Room for several specimens per hit: specimens can share an occurrence ID, and a hit can match one
+      # specimen by occurrence ID and another by record ID. The query is POSTed, so a large cap is cheap.
+      MAX_MATCHING_DOCS = 1000
+
       # @param hits [Array<SearchHit>]
       # @param local_docs [Array<SolrDocument>] specimens already found, e.g. by the MorphoSource search
       def initialize(hits, local_docs: [])
@@ -38,7 +42,8 @@ module Morphosource
         def matching_docs
           clauses = []
           occurrence_ids = hits.map(&:occurrence_id).compact.uniq
-          clauses << terms_clause('occurrence_id_ssim', occurrence_ids) if occurrence_ids.any?
+          # The text field, unlike occurrence_id_ssim, matches regardless of case; matches? then checks the exact ID
+          clauses << terms_clause('occurrence_id_tesim', occurrence_ids) if occurrence_ids.any?
           hits.group_by(&:source_key).each_value do |source_hits|
             field = source_hits.first.source.record_id_field
             clauses << terms_clause("#{field}_tesim", source_hits.map(&:id).uniq)
@@ -46,7 +51,7 @@ module Morphosource
           return [] if clauses.empty?
 
           query = "#{solrize('has_model', :symbol)}:BiologicalSpecimen AND (#{clauses.join(' OR ')})"
-          solr_service.new.get_docs(query, rows: hits.length * 2).map { |hit| SolrDocument.new(hit) }
+          solr_service.new.get_docs(query, rows: MAX_MATCHING_DOCS).map { |hit| SolrDocument.new(hit) }
         rescue StandardError => e
           # Without matches the search still works; hits just aren't marked as already in MorphoSource
           Rails.logger.error "SpecimenSources::LocalMatcher: Solr lookup failed: #{e.message}"

@@ -20,6 +20,21 @@ module Morphosource
         raise NotImplementedError
       end
 
+      # @return [Symbol] specimen field holding this source's record ID
+      def record_id_field
+        raise NotImplementedError
+      end
+
+      # @return [Symbol] specimen field holding this source's dataset ID
+      def dataset_id_field
+        raise NotImplementedError
+      end
+
+      # @return [String] value shown in the specimen list's "Source" facet and sort column
+      def aggregator_label
+        "#{label} Aggregator"
+      end
+
       # @return [Array<Record>] records whose occurrence ID matches exactly (case-insensitive)
       # @raise [SourceError]
       def find_by_occurrence_id(occurrence_id)
@@ -32,7 +47,13 @@ module Morphosource
         raise NotImplementedError
       end
 
+      # @return [String, nil] public page for one of this source's records, nil when the source has none
       def record_url(id)
+        raise NotImplementedError
+      end
+
+      # @return [String, nil] public page for one of this source's datasets, nil when the source has none
+      def dataset_url(dataset_id)
         raise NotImplementedError
       end
 

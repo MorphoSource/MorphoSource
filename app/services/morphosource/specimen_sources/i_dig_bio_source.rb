@@ -45,6 +45,14 @@ module Morphosource
         'recordset_id_tesim'
       end
 
+      def record_id_field
+        :idigbio_uuid
+      end
+
+      def dataset_id_field
+        :idigbio_recordset_id
+      end
+
       def find_by_occurrence_id(occurrence_id)
         result = Morphosource::IDigBio.search({ 'occurrenceid' => occurrence_id }, timeout: LOOKUP_TIMEOUT)
         raise SourceError, result[:message] unless result[:status] == :success
@@ -63,8 +71,13 @@ module Morphosource
         result[:data].present? ? to_record(result[:data]) : nil
       end
 
-      def record_url(uuid)
-        "https://www.idigbio.org/portal/records/#{uuid}"
+      # iDigBio's portal no longer has record or recordset pages, so iDigBio IDs are shown as plain text
+      def record_url(_uuid)
+        nil
+      end
+
+      def dataset_url(_recordset_id)
+        nil
       end
 
       # Search GBIF using the lowest-level provider taxonomic ranks

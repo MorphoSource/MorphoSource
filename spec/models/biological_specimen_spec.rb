@@ -35,6 +35,27 @@ RSpec.describe BiologicalSpecimen do
 
   end
 
+  describe "#record_source" do
+    it "names GBIF for a specimen imported from GBIF" do
+      specimen = BiologicalSpecimen.new(remote_source: ['gbif'], gbif_occurrence_key: ['5146756742'])
+      expect(specimen.record_source).to eq('GBIF Aggregator')
+    end
+
+    it "names iDigBio for a specimen imported before remote_source existed" do
+      specimen = BiologicalSpecimen.new(idigbio_uuid: ['8cfe8d15'])
+      expect(specimen.record_source).to eq('iDigBio Aggregator')
+    end
+
+    it "prefers GBIF when the specimen holds IDs from both sources" do
+      specimen = BiologicalSpecimen.new(gbif_occurrence_key: ['5146756742'], idigbio_uuid: ['8cfe8d15'])
+      expect(specimen.record_source).to eq('GBIF Aggregator')
+    end
+
+    it "falls back to User Created" do
+      expect(BiologicalSpecimen.new.record_source).to eq('User Created')
+    end
+  end
+
   describe "instance" do
     subject { BiologicalSpecimen.create(title: ["BSO title"], vouchered: ["Yes"]) }
 

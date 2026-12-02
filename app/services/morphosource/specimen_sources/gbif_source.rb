@@ -45,6 +45,14 @@ module Morphosource
         'gbif_dataset_key_tesim'
       end
 
+      def record_id_field
+        :gbif_occurrence_key
+      end
+
+      def dataset_id_field
+        :gbif_dataset_key
+      end
+
       def find_by_occurrence_id(occurrence_id)
         result = Morphosource::Gbif.occurrence_search({ occurrenceID: occurrence_id, limit: 20 }, timeout: LOOKUP_TIMEOUT)
         raise SourceError, error_message(result) unless result[:status] == :success
@@ -65,6 +73,10 @@ module Morphosource
 
       def record_url(occurrence_key)
         "https://www.gbif.org/occurrence/#{occurrence_key}"
+      end
+
+      def dataset_url(dataset_key)
+        "https://www.gbif.org/dataset/#{dataset_key}"
       end
 
       def gbif_taxonomy_params(record)

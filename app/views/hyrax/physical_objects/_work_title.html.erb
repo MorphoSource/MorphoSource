@@ -33,9 +33,14 @@
     </div>
   </div>
 
-  <% if presenter.class.method_defined?(:idigbio_uuid) && presenter.idigbio_uuid.present? %>
+  <% if presenter.class.method_defined?(:source_of_record) && presenter.source_of_record.present? %>
     <div class="text-muted">
-      Record imported from external source <span class="showcase-link"><a target="_blank" href="https://www.idigbio.org/portal/records/<%= presenter.idigbio_uuid&.first %>">iDigBio</a></span>
+      Record imported from external source
+      <% if presenter.source_of_record_url.present? %>
+        <span class="showcase-link"><a target="_blank" href="<%= presenter.source_of_record_url %>"><%= presenter.source_of_record %></a></span>
+      <% else %>
+        <%= presenter.source_of_record %>
+      <% end %>
     </div>
   <% end %>
 </div>

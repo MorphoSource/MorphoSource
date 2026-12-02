@@ -123,4 +123,20 @@ RSpec.describe Morphosource::SpecimenSources::GbifSource, :vcr do
       expect(record.gbif_taxonomy_params).to eq('gbif_key' => '222')
     end
   end
+
+  describe 'display attributes' do
+    it 'links to an occurrence and a dataset' do
+      expect(source.record_url('5146756742')).to eq('https://www.gbif.org/occurrence/5146756742')
+      expect(source.dataset_url('e3b959d6')).to eq('https://www.gbif.org/dataset/e3b959d6')
+    end
+
+    it 'names the specimen fields holding its IDs' do
+      expect(source.record_id_field).to eq(:gbif_occurrence_key)
+      expect(source.dataset_id_field).to eq(:gbif_dataset_key)
+    end
+
+    it 'labels the Source facet value' do
+      expect(source.aggregator_label).to eq('GBIF Aggregator')
+    end
+  end
 end

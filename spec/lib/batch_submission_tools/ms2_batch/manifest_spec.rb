@@ -50,6 +50,31 @@ RSpec.describe BatchSubmissionTools::Ms2Batch::Manifest do
   describe "Manifest object" do
     subject(:manifest) { BatchSubmissionTools::Ms2Batch::Manifest.new(**base_args.merge(input_path: input_path)) }
 
+    # The manifest's occurrence ID as iDigBio returned it before its API was retired
+    let(:idigbio_record) do
+      {
+        'uuid' => '92cb764f-9c2b-485e-adec-4d19e81c520f',
+        'indexTerms' => { 'recordset' => '0220907a-0463-4ae0-8a0b-77f5e80fff40' },
+        'data' => {
+          'dwc:institutionCode' => 'YPM',
+          'dwc:collectionCode' => 'VP',
+          'dwc:catalogNumber' => 'YPM VP 033191',
+          'dwc:occurrenceID' => 'urn:uuid:21f5b097-ffb7-4821-9a79-deb3656d8b28',
+          'dcterms:references' => 'http://collections.peabody.yale.edu/search/Record/YPM-VP-033191',
+          'dwc:recordedBy' => 'Louis S. Leakey, Mary D. Leakey',
+          'dwc:earliestEpochOrLowestSeries' => 'Lower Pleistocene',
+          'dwc:country' => 'Tanzania',
+          'dwc:kingdom' => 'Animalia',
+          'dwc:phylum' => 'Chordata',
+          'dwc:class' => 'Mammalia'
+        }
+      }
+    end
+
+    before do
+      allow(Morphosource::IDigBio).to receive(:search).and_return(status: :success, data: [idigbio_record])
+    end
+
     it 'responds to owner' do
       expect(subject).to respond_to(:owner)
     end

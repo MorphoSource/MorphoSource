@@ -5,6 +5,15 @@ module Morphosource
       # these BSO values expect an array (see: Hyrax::BiologicalSpecimenForm.build_permitted_params)
       BSO_ARRAY_VALUES = ['creator', 'periodic_time', 'related_url'].freeze
 
+      # most hits a search returns per source
+      SEARCH_LIMIT = 100
+      # seconds; longer than an occurrence ID lookup since a search can match many records
+      SEARCH_TIMEOUT = 10
+
+      # Search terms #search accepts, keyed as in PhysicalObjectsSearchService
+      SEARCH_TERMS = %w[occurrence_id institution_code collection_code catalog_number
+                        taxonomy_genus taxonomy_species].freeze
+
       # @return [Symbol] key used in Hyrax.config.specimen_record_sources
       def key
         raise NotImplementedError
@@ -35,6 +44,11 @@ module Morphosource
         "#{label} Aggregator"
       end
 
+      # @return [Symbol] Organization property holding this source's dataset IDs
+      def org_dataset_property
+        raise NotImplementedError
+      end
+
       # @return [Array<Record>] records whose occurrence ID matches exactly (case-insensitive)
       # @raise [SourceError]
       def find_by_occurrence_id(occurrence_id)
@@ -62,7 +76,15 @@ module Morphosource
         raise NotImplementedError
       end
 
-      # TODO: MR-2029 adds #search(params) for the submission specimen search.
+      # Every term given must narrow the search: a source that can't apply a term returns no hits rather than
+      # searching without it, which would list records that don't match (e.g. a whole institution's specimens
+      # for an institution code + epithet search).
+      # @param params [Hash] search terms (see SEARCH_TERMS), string keys
+      # @return [Array<SearchHit>] empty when no term can be searched in this source
+      # @raise [SourceError]
+      def search(params, limit: SEARCH_LIMIT)
+        raise NotImplementedError
+      end
 
       private
 

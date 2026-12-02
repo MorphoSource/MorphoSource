@@ -714,7 +714,7 @@ Rails.application.routes.draw do
 
   ### WEB SUBMISSION ###
   resources :submissions, only: [ :new, :create, :search_bso_ajax,
-    :search_taxonomy_ajax, :validate_remote_file_ajax, :organization_for_recordset, :organization_default_media_fields,
+    :search_taxonomy_ajax, :validate_remote_file_ajax, :organization_for_dataset, :organization_default_media_fields,
     :new_taxonomy_submit, :new_processing_event_submit] do
     collection do
       # AJAX in-submission-flow methods
@@ -722,7 +722,7 @@ Rails.application.routes.draw do
       post 'search_po_ajax'
       post 'save_data'
       get 'search_taxonomy_ajax'
-      get 'organization_for_recordset'
+      get 'organization_for_dataset'
       get 'organization_default_media_fields'
       # AJAX physical object or media edit page submission methods
       post 'new_organization_submit'

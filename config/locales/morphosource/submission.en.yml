@@ -14,22 +14,44 @@ en:
       parents_not_in_morphosource: 'Parent(s) Not In MorphoSource'
       new_specimen: New Specimen
       go_back: Go Back
-      biospec_search: 'Search for a Biological Specimen already in MorphoSource or iDigBio, or create a new Biological Specimen'
       device_select: 'Select the device used to capture this media, or create new device'
       image_capture_details: 'Enter image capture details'
       processing_event_details: 'Enter processing event details'
       organization_select: 'If this object or device is managed by an organization, select it here or create a new organization. Or select “no organization”'
       media_select: 'If parent(s) of this media are in MorphoSource, select them. Or select “parents not in MorphoSource”'
-      cho_search: 'Search for a Cultural Heritage Object already in MorphoSource, or create a new Cultural Heritage Object'
       continue_with_selected_parent: "Continue with selected parent"
       parents_not_in_morphosource: 'Parent not in MorphoSource'
       taxonomy_select: 'Select a taxonomy to associate with this biological specimen, or enter a new taxonomy'
-      idigbio_search_results: 'Biological Specimens in iDigBio'
-      idigbio_empty_search_results: 'No Biological Specimens found in IDigBio that match the search criteria.'
-      morphosource_search_results: 'Physical Objects in MorphoSource'
-      morphosource_empty_search_results: 'No Biological Specimens found in MorphoSource that match the search criteria.'
-      po_empty_search_results: 'No physical objects found in MorphoSource or any appropriate external aggregators that match the search criteria. Search again or create a new physical object.'
-      morphosource_result_from_idigbio: '(imported from IDigBio)'
+      search_results: 'Search Results'
+      remote_import_failed: "We couldn't retrieve the %{source} record you selected, so its specimen was created without the record's details. Edit the specimen and enter its occurrence ID to import them."
+      po_search:
+        and_or: 'and/or'
+        search: 'Search'
+        scope: 'Searches %{places}'
+        searching: 'Searching…'
+        close: 'Close search results'
+        none_found_bso: 'No matching specimens found in MorphoSource or any source system. Search again, or create a new specimen.'
+        none_found_cho: 'No matching objects found in MorphoSource. Search again, or create a new object.'
+        morphosource_heading: 'In MorphoSource'
+        morphosource_empty: 'No matches in MorphoSource.'
+        morphosource_truncated: 'Showing the first 100 matches. Narrow your search to find others.'
+        sources_heading: 'In Source Systems'
+        sources_priority: 'Source systems, in priority order. A record found in more than one is listed under the first.'
+        sources_empty: 'No matches in %{sources}.'
+        sources_truncated: 'Showing the first 100 matches from %{sources}. Narrow your search to find others.'
+        source_error: '%{source} couldn''t be searched right now, so its records aren''t shown. Try again later, or create a new specimen.'
+        source_searched: 'searched'
+        source_unavailable: 'unavailable'
+        occurrence_id: 'Occurrence ID'
+        view_in_morphosource: 'View in MorphoSource'
+        view_at: 'View at %{source}'
+        linked_to: 'Linked to %{source}'
+        also_in: 'Also in %{source}'
+        also_in_title: 'The same occurrence is also published to %{source}'
+        already_in_morphosource: 'Already in MorphoSource'
+        use: 'Use'
+        use_existing: 'Use Existing'
+        import: 'Import'
       cant_find_organization: If you can't find the correct organization record using the search tools above, or if your physical object is not managed by a collection, department, lab, or other group, please contact the <a href="mailto:morphosource@duke.edu">MorphoSource administrators</a>. An administrator will create a new organization record for you or help you associate your object with no organization. Thank you!
       organization_data_management1: <b><span class="organization-name">Organization name</span></b> mandates that contributed media should be managed by the organization's selected data manager, <a class="organization-data-manager" href="#" target="_blank">User Display Name</a>, either on initial submission or when media is published in the future. Later in this process, you will be able to select whether to request to transfer management on submission or publication. The selected data manager is not required to manage this media. They may opt to allow you, the data depositor, to remain as the data manager. If they approve the transfer, the media will also be added to the organization's team.
       organization_data_management2: If you think your media should not be managed by the organization or if you would like to discuss the timing of any management transfer now or in the future when the media is published, please contact <a class="organization-data-manager" href="#" target="_blank">User Display Name</a>. To proceed with media submission, you must indicate you understand and agree with this policy.
@@ -41,8 +63,8 @@ en:
         initial_information: 'We need to collect some initial information about your media.'
         parent_media: 'Since your media is derived, enter parent information. If the parent is in MorphoSource, search for the parent''s media ID. If not, indicate that. But if you have parent media available, please upload it first.'
         object_type: 'Select the type of object this media represents.'
-        bso_search: 'If a record for the object is already on MorphoSource or the iDigBio aggregator, search and select the object. Otherwise, create a new biological object record.'
-        cho_search: 'If a record for the object is already on MorphoSource, search and select the object. Otherwise, create a new cultural heritage object record.'
+        bso_search: 'If a record for the specimen is already in MorphoSource or a source system like GBIF, search for it and select it. Otherwise, create a new biological specimen record.'
+        cho_search: 'If a record for the object is already in MorphoSource, search for it and select it. Otherwise, create a new cultural heritage object record.'
         po_organization: 'If the physical object is managed by a collection, department, or lab group organization, please search and select the organization.'
         po_taxonomy: 'Specimens can be linked to one or more taxonomies. Search for your taxonomy. Select a GBIF taxonomy if available. Otherwise, select or create a MorphoSource taxonomy. If you select a MorphoSource taxonomy, consider associating your specimen with an applicable GBIF-available higher term (order, family, etc.), so the specimen is discoverable in our taxonomic browse tree.'
         po_details: 'Enter final physical object details. Please note required and recommended fields.'
@@ -58,6 +80,19 @@ en:
         upload_details: "Upload/Details"
 
   simple_form:
+    placeholders:
+      submission:
+        biospec_search_occurrence_id: 'e.g. urn:catalog:YPM:VP:033191'
+        biospec_search_institution_code: 'e.g. YPM'
+        biospec_search_collection_code: 'e.g. VP'
+        biospec_search_catalog_number: 'e.g. 033191'
+        biospec_search_taxonomy_genus: 'e.g. Homo'
+        biospec_search_taxonomy_species: 'e.g. habilis'
+        cultural_heritage_object_search_occurrence_id: 'e.g. urn:catalog:PMAE:Arch:12345'
+        cultural_heritage_object_search_institution_code: 'e.g. PMAE'
+        cultural_heritage_object_search_collection_code: 'e.g. Arch'
+        cultural_heritage_object_search_catalog_number: 'e.g. 12345'
+        cultural_heritage_object_search_short_title: 'e.g. Ceramic bowl'
     labels:
       submission:
         biospec_id: 'Biological Specimens in MorphoSource'
@@ -76,7 +111,6 @@ en:
         cultural_heritage_object_search_short_title: 'Short Title'
         #raw_or_derived_media: 'Is this media raw or derived?'
         depositor: 'Data Uploader'
-        idigbio_id: 'Biological Specimens in IDigBio'
         owner: 'Data Manager'
         submission_media_type: 'What type of media are you uploading?'
         submission_modality: 'How was this media imaged? In other words, what modality was used?'

@@ -1,126 +1,49 @@
+<%#
+  Results of the submission physical object search.
+  Locals: po_type ('bso' or 'cho'), docs (MorphoSource SolrDocuments), show, loading,
+  and for 'bso': remote_search (SpecimenSources::Resolver::SearchResult), local_matcher (SpecimenSources::LocalMatcher)
+%>
+<% docs = Array(docs) %>
+<% remote_search = local_assigns[:remote_search] %>
+<% searches_sources = po_type == 'bso' && remote_search.present? && remote_search.sources.any? %>
+<% remote_hits = searches_sources ? remote_search.hits : [] %>
+<% source_errors = searches_sources ? remote_search.source_errors : [] %>
 <div id="submission_po_search_ajax" class="mt-1 <%= show ? 'show' : 'hide' %>">
-  <div id="submission_po_search_loading" class="ui-loading <%= loading ? 'show' : 'hide' %>"></div>
+  <div id="submission_po_search_loading" class="po-search-loading <%= loading ? 'show' : 'hide' %>">
+    <div class="ui-loading"></div>
+    <p class="po-search-loading-text"><%= t('morphosource.submission.po_search.searching') %></p>
+  </div>
   <div id="submission_po_search_results" class="<%= loading ? 'hide' : 'show' %>">
     <div class="container">
       <div class="row justify-content-center">
-        <div class="col-sm-10">
-          <div class="block p-3">
-            <div class="row justify-content-center align-items-center text-center">
-              <div class="col-12">
-                <span class="h5"><%= t('morphosource.submission.search_results') %></span>
-                <i id="po-search-results-close" class="float-right fa-lg fas fa-times clickable" style="margin-top: 5px;"></i>
+        <div class="col-xl-11">
+          <div class="po-search-results">
+            <div class="po-search-results-header">
+              <span class="h5"><%= t('morphosource.submission.search_results') %></span>
+              <button type="button" id="po-search-results-close" class="po-search-close" aria-label="<%= t('morphosource.submission.po_search.close') %>">
+                <i class="fas fa-times" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <% if docs.empty? && remote_hits.empty? && source_errors.empty? %>
+              <div class="po-search-empty">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <p>
+                  <%= t("morphosource.submission.po_search.none_found_#{po_type == 'bso' ? 'bso' : 'cho'}") %>
+                </p>
               </div>
-            </div>
-            <div class="row mt-2">
-              <% if (docs.nil? || docs.empty?) && ( ( idigbio[:status] == :error ) || idigbio[:data].nil? || idigbio[:data].empty? ) %>
-                <div id="empty_search_results" class="col-12">
-                  <%= t('morphosource.submission.po_empty_search_results') %>
+            <% else %>
+              <div class="row">
+                <div class="<%= searches_sources ? 'col-lg-6' : 'col-12' %> po-search-column">
+                  <%= render partial: 'submissions/physical_object/morphosource_search_results', locals: { po_type: po_type, docs: docs } %>
                 </div>
-              <% else %>
-                <% if (docs.nil? || docs.empty?) %>
-                  <div id="empty_search_results" class="col-12 col-lg-6">
-                    <%= t('morphosource.submission.morphosource_empty_search_results') %>
-                  </div>
-                <% else %>
-
-                  <div id="submission_link_po" class="<%= po_type == 'bso' ? 'col-12 col-lg-6' : 'col-lg-8' %>" style='margin-bottom: 2em;'>
-                    <div class="list-item">
-                      <b><%= t('morphosource.submission.morphosource_search_results') %> (<%= docs.count %>)</b>
-                    </div>
-
-                    <% if docs.count >= 100 %>
-                      <div class="vertical-align list-item object-search-result row-striped" style="font-size: smaller; text-align: left;">
-                        <i>You have reached the maximum number of search results for physical objects in MorphoSource. You may find additional results if you narrow your search further.</i>
-                      </div>
-                    <% end %>
-
-                    <% docs.each do |doc| %>
-                      <div class="vertical-align list-item object-search-result row-striped">
-                        <div class="col-sm-9 text-left">
-                          <div><span><%= doc.sortable_title %></span></div>
-                          <% if po_type == 'bso' %>
-                            <div><em><%= doc['taxonomy_tesim']&.first %></em></div>
-                            <% obj_url = Rails.application.routes.url_helpers.hyrax_biological_specimen_path(doc.id) %>
-                          <% else %>
-                            <% obj_url = Rails.application.routes.url_helpers.hyrax_cultural_heritage_object_path(doc.id)%>
-                          <% end %>
-
-                          <div style='font-size: smaller;'>
-                            <% if doc.idigbio_uuid.present? %>
-                              <%= link_to doc.idigbio_url, target: '_blank' do %>
-                                iDigBio Linked
-                              <% end %>
-                              ·
-                            <% end %>
-                            <%= link_to obj_url, target: '_blank' do %>
-                              In MorphoSource
-                            <% end %>
-
-                          </div>
-
-
-                        </div>
-
-                        <div class="col-sm-3 no-padding">
-                          <a href="#" id="<%= doc.id %>" data-organization-id="<%= doc['organization_id_tesim']&.first || '' %>" class="btn btn-primary use-morphosource-object">Use</a>
-                        </div>
-                      </div>
-                    <% end %>
-
+                <% if searches_sources %>
+                  <div class="col-lg-6 po-search-column">
+                    <%= render partial: 'submissions/physical_object/specimen_source_search_results', locals: { remote_search: remote_search, local_matcher: local_assigns[:local_matcher] } %>
                   </div>
                 <% end %>
-
-                <% if po_type == 'bso' %>
-                  <% if idigbio[:status] == :error %>
-                    <div id="empty_search_results" class="col-12 col-lg-6">
-                      <% if idigbio[:message].present? %>
-                        An error occurred searching specimens from iDigBio:
-                        <br/><br/>
-                        <%= idigbio[:message] %>
-                      <% else %>
-                        An error occurred searching specimens from iDigBio.
-                      <% end %>
-                    </div>
-                  <% elsif (idigbio[:data].nil? || idigbio[:data].empty?) %>
-                    <div id="empty_search_results" class="col-12 col-lg-6">
-                      <%= t('morphosource.submission.idigbio_empty_search_results') %>
-                    </div>
-                  <% else %>
-                    <div id="submission_link_idigbio" class="col-12 col-lg-6" style='margin-bottom: 2em;'>
-                      <div class="list-item">
-                        <b><%= t('morphosource.submission.idigbio_search_results') %>  (<%= idigbio[:data].count %>)</b>
-                      </div>
-
-                      <% if idigbio[:data].count >= 100 %>
-                        <div class="vertical-align list-item object-search-result row-striped" style="font-size: smaller; text-align: left;">
-                          <i>You have reached the maximum number of search results for biological specimens in iDigBio. You may find additional results if you narrow your search further.</i>
-                        </div>
-                      <% end %>
-
-                      <% idigbio[:data].each do |idb| %>
-                        <div class="vertical-align list-item object-search-result row-striped">
-                          <div class="col-sm-9 text-left">
-                            <div><span><%= "#{idb['data']['dwc:institutionCode']}:" %><wbr><%= "#{idb['data']['dwc:collectionCode']}:" %><wbr><%= "#{idb['data']['dwc:catalogNumber']}" %></span></div>
-                            <div><em><%= "#{idb['data']['dwc:genus']} #{idb['data']['dwc:specificEpithet']}" %></em></div>
-                            <div style="font-size: smaller;"><a href="https://www.idigbio.org/portal/records/<%= idb['uuid'] %>" target="_blank">View at iDigBio</a></div>
-                          </div>
-
-                          <div class="col-sm-3 no-padding" >
-                            <% if docs_idigbio_uuids.include?(idb['uuid']) %>
-                              <span style="font-size: smaller;"><i>Previously imported. Select from other column.</i></span>
-                            <% else %>
-                              <a href="#" id="<%= idb['uuid'] %>" data-recordset="<%= idb['indexTerms']['recordset'] %>" class="btn btn-primary import-idigbio-object">Import</a>
-                            <% end %>
-                          </div>
-                        </div>
-                      <% end %>
-
-                    </div>
-                  <% end %>
-                <% end %>
-
-              <% end %>
-            </div>
+              </div>
+            <% end %>
           </div>
         </div>
       </div>

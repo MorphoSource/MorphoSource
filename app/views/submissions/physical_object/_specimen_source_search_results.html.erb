@@ -1,0 +1,51 @@
+<%#
+  Records from the configured specimen record sources, highest priority first.
+  Locals: remote_search (SpecimenSources::Resolver::SearchResult), local_matcher (SpecimenSources::LocalMatcher)
+%>
+<section class="po-search-panel" aria-labelledby="specimen_source_search_results_heading">
+  <header class="po-search-panel-header">
+    <h6 id="specimen_source_search_results_heading" class="po-search-panel-title">
+      <i class="fas fa-globe-americas" aria-hidden="true"></i>
+      <%= t('morphosource.submission.po_search.sources_heading') %>
+    </h6>
+    <span class="po-search-count"><%= remote_search.hits.count %></span>
+  </header>
+
+  <div class="po-search-sources" title="<%= t('morphosource.submission.po_search.sources_priority') %>">
+    <% remote_search.sources.each do |source| %>
+      <% unavailable = remote_search.source_errors.include?(source.key) %>
+      <span class="po-search-source <%= 'is-unavailable' if unavailable %>">
+        <i class="fas <%= unavailable ? 'fa-exclamation-triangle' : 'fa-check' %>" aria-hidden="true"></i>
+        <%= source.label %>
+        <span class="sr-only"><%= unavailable ? t('morphosource.submission.po_search.source_unavailable') : t('morphosource.submission.po_search.source_searched') %></span>
+      </span>
+    <% end %>
+  </div>
+
+  <% remote_search.errored_sources.each do |source| %>
+    <div class="po-search-notice po-search-notice-warning" role="status">
+      <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+      <%= t('morphosource.submission.po_search.source_error', source: source.label) %>
+    </div>
+  <% end %>
+
+  <% if remote_search.truncated? %>
+    <% truncated = remote_search.sources.select { |source| remote_search.truncated_sources.include?(source.key) } %>
+    <div class="po-search-notice" role="status">
+      <i class="fas fa-info-circle" aria-hidden="true"></i>
+      <%= t('morphosource.submission.po_search.sources_truncated', sources: specimen_source_labels(truncated)) %>
+    </div>
+  <% end %>
+
+  <% if remote_search.hits.empty? %>
+    <% if remote_search.searched_sources.any? %>
+      <p class="po-search-panel-empty">
+        <%= t('morphosource.submission.po_search.sources_empty', sources: specimen_source_labels(remote_search.searched_sources)) %>
+      </p>
+    <% end %>
+  <% else %>
+    <ul class="po-search-list">
+      <%= render partial: 'submissions/physical_object/specimen_source_search_hit', collection: remote_search.hits, as: :hit, locals: { local_matcher: local_matcher } %>
+    </ul>
+  <% end %>
+</section>

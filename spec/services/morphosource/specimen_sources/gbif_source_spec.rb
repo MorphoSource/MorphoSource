@@ -47,6 +47,86 @@ RSpec.describe Morphosource::SpecimenSources::GbifSource, :vcr do
     end
   end
 
+  describe '#search' do
+    it 'returns hits for a catalog number search' do
+      hits = source.search({ 'institution_code' => 'MVZ', 'catalog_number' => 'MVZ:Bird:178506' })
+      hit = hits.find { |h| h.id == '5146756742' }
+      expect(hit).to be_present
+      expect(hit.source_label).to eq('GBIF')
+      expect(hit.occurrence_id).to eq(occurrence_id)
+      expect(hit.institution_code).to eq('MVZ')
+      expect(hit.catalog_number).to eq('MVZ:Bird:178506')
+      expect(hit.scientific_name).to eq('Cyanocitta stelleri')
+      expect(hit.basis_of_record_label).to eq('Preserved specimen')
+      expect(hit.dataset_id).to eq('e3b959d6-fcbe-4a28-a166-e4a807c340a0')
+      expect(hit.url).to eq('https://www.gbif.org/occurrence/5146756742')
+    end
+
+    context 'with a stubbed API' do
+      let(:sent_params) { [] }
+      let(:occurrences) { [] }
+
+      before do
+        allow(Morphosource::Gbif).to receive(:occurrence_search) do |params, **_opts|
+          sent_params.concat(params.to_a)
+          { status: :success, data: occurrences }
+        end
+      end
+
+      def basis_of_record_sent
+        sent_params.select { |param, _| param == 'basisOfRecord' }.map(&:last)
+      end
+
+      it 'searches a genus and epithet as a binomial, limited to specimens' do
+        source.search({ 'taxonomy_genus' => 'Cyanocitta', 'taxonomy_species' => 'stelleri', 'collection_code' => 'Bird' })
+        expect(sent_params).to include(['scientificName', 'Cyanocitta stelleri'], ['collectionCode', 'Bird'], ['limit', 100])
+        expect(basis_of_record_sent).to match_array(%w[PRESERVED_SPECIMEN FOSSIL_SPECIMEN LIVING_SPECIMEN OCCURRENCE])
+      end
+
+      it 'searches a species field that already holds a binomial as given' do
+        source.search({ 'taxonomy_genus' => 'Cyanocitta', 'taxonomy_species' => 'Cyanocitta stelleri' })
+        expect(sent_params).to include(['scientificName', 'Cyanocitta stelleri'])
+      end
+
+      it 'limits an occurrence ID search to specimens too' do
+        source.search({ 'occurrence_id' => occurrence_id })
+        expect(sent_params).to include(['occurrenceID', occurrence_id])
+        expect(basis_of_record_sent).to match_array(described_class::SEARCH_BASIS_OF_RECORD)
+      end
+
+      context 'with an epithet but no genus' do
+        let(:occurrences) do
+          [{ 'key' => 1, 'specificEpithet' => 'Sapiens', 'genus' => 'Homo' },
+           { 'key' => 2, 'specificEpithet' => 'neanderthalensis', 'genus' => 'Homo', 'locality' => 'Sapiens Cave' }]
+        end
+
+        it 'searches it as full text, keeping only exact epithet matches' do
+          hits = source.search({ 'institution_code' => 'UMNH', 'taxonomy_species' => 'sapiens' })
+          expect(sent_params).to include(['institutionCode', 'UMNH'], ['q', 'sapiens'])
+          expect(sent_params.map(&:first)).not_to include('scientificName')
+          expect(hits.map(&:id)).to eq(['1'])
+        end
+      end
+
+      it 'returns no hits without calling GBIF when no term is given' do
+        expect(source.search({ 'ms_id' => '000123' })).to eq([])
+        expect(Morphosource::Gbif).not_to have_received(:occurrence_search)
+      end
+    end
+
+    it 'does not wait out GBIF rate limits' do
+      expect(Morphosource::Gbif).to receive(:occurrence_search)
+        .with(anything, hash_including(retry_rate_limits: false)).and_return(status: :success, data: [])
+      source.search({ 'catalog_number' => '1' })
+    end
+
+    it 'raises SourceError when the API errors' do
+      allow(Morphosource::Gbif).to receive(:occurrence_search).and_return(status: :error, message: 'timed out')
+      expect { source.search({ 'catalog_number' => '1' }) }
+        .to raise_error(Morphosource::SpecimenSources::SourceError, 'timed out')
+    end
+  end
+
   describe 'interpreted fallback' do
     let(:occurrence) do
       { 'key' => 1, 'datasetKey' => 'ds1', 'occurrenceID' => 'urn:catalog:X:Y:12345',

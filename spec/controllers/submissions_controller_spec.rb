@@ -20,6 +20,79 @@ RSpec.describe SubmissionsController, type: :controller do
       expect(response.content_type).to include('text/javascript')
       expect(response).to have_http_status(:success)
     end
+
+    context 'with a biological specimen search' do
+      let(:form_params) do
+        { submission: { biological_specimen_or_cultural_heritage_object: 'bso',
+                        biospec_search_catalog_number: 'MVZ:Bird:178506', biospec_search_taxonomy_genus: '',
+                        biospec_search_institution_code: '' } }
+      end
+      let(:resolver) { instance_double(Morphosource::SpecimenSources::Resolver) }
+      let(:search_result) do
+        Morphosource::SpecimenSources::Resolver::SearchResult.new(
+          hits: [], sources: [Morphosource::SpecimenSources::GbifSource.new], source_errors: [], truncated_sources: []
+        )
+      end
+
+      before do
+        allow(Morphosource::PhysicalObjectsSearchService).to receive(:call).and_return([])
+        allow(Morphosource::SpecimenSources::Resolver).to receive(:new).and_return(resolver)
+        allow(resolver).to receive(:search).and_return(search_result)
+      end
+
+      it 'searches MorphoSource and the specimen record sources with the non-blank search terms' do
+        post :search_po_ajax, params: form_params, xhr: true
+        expected_terms = { 'catalog_number' => 'MVZ:Bird:178506' }
+        expect(Morphosource::PhysicalObjectsSearchService).to have_received(:call).with(BiologicalSpecimen, expected_terms)
+        expect(resolver).to have_received(:search).with(expected_terms)
+        expect(response).to have_http_status(:success)
+      end
+    end
+  end
+
+  describe '#search_po_ajax with a cultural heritage object search' do
+    let(:form_params) do
+      { submission: { biological_specimen_or_cultural_heritage_object: 'cho',
+                      cultural_heritage_object_search_short_title: 'Ceramic bowl',
+                      cultural_heritage_object_search_catalog_number: '' } }
+    end
+
+    it 'searches MorphoSource only, with the non-blank search terms' do
+      allow(Morphosource::PhysicalObjectsSearchService).to receive(:call).and_return([])
+      expect(Morphosource::SpecimenSources::Resolver).not_to receive(:new)
+      post :search_po_ajax, params: form_params, xhr: true
+      expect(Morphosource::PhysicalObjectsSearchService).to have_received(:call)
+        .with(CulturalHeritageObject, { 'short_title' => 'Ceramic bowl' })
+      expect(response).to have_http_status(:success)
+    end
+  end
+
+  describe '#organization_for_dataset' do
+    let(:organization) { instance_double(Organization, id: 'org1') }
+
+    it 'finds the one organization with the dataset for the source' do
+      allow(Organization).to receive(:where).with(gbif_dataset_key: 'ds1').and_return([organization])
+      get :organization_for_dataset, params: { source: 'gbif', dataset_id: 'ds1' }
+      expect(JSON.parse(response.body)).to include('organization_found' => true, 'organization_id' => 'org1')
+    end
+
+    it 'looks up iDigBio datasets by recordset ID' do
+      allow(Organization).to receive(:where).with(recordset_id: 'rs1').and_return([organization])
+      get :organization_for_dataset, params: { source: 'idigbio', dataset_id: 'rs1' }
+      expect(JSON.parse(response.body)).to include('organization_found' => true)
+    end
+
+    it 'finds nothing when several organizations have the dataset' do
+      allow(Organization).to receive(:where).and_return([organization, organization])
+      get :organization_for_dataset, params: { source: 'gbif', dataset_id: 'ds1' }
+      expect(JSON.parse(response.body)).to include('organization_found' => false)
+    end
+
+    it 'finds nothing for an unknown source' do
+      expect(Organization).not_to receive(:where)
+      get :organization_for_dataset, params: { source: 'nope', dataset_id: 'ds1' }
+      expect(JSON.parse(response.body)).to include('organization_found' => false)
+    end
   end
 
   describe '#validate_remote_file_ajax' do
@@ -345,11 +418,20 @@ RSpec.describe SubmissionsController, type: :controller do
       end
     end
 
-    describe 'with a selected iDigBio record' do
+    describe 'with a record selected from a specimen record source' do
+      let(:gbif) { Morphosource::SpecimenSources::GbifSource.new }
+      let(:idigbio) { Morphosource::SpecimenSources::IDigBioSource.new }
       let(:idigbio_record) do
         Morphosource::SpecimenSources::Record.new(
-          source: Morphosource::SpecimenSources::IDigBioSource.new, id: 'uuid-1', dataset_id: 'rs-1',
-          occurrence_id: 'urn:catalog:X:Y:12345', specimen_params: { 'idigbio_uuid' => 'uuid-1' },
+          source: idigbio, id: 'uuid-1', dataset_id: 'rs-1', occurrence_id: 'urn:catalog:X:Y:12345',
+          specimen_params: { 'idigbio_uuid' => 'uuid-1', 'idigbio_recordset_id' => 'rs-1', 'remote_source' => 'idigbio' },
+          provider_taxonomy_params: {}, raw: {}
+        )
+      end
+      let(:gbif_record) do
+        Morphosource::SpecimenSources::Record.new(
+          source: gbif, id: '42', dataset_id: 'ds-1', occurrence_id: 'urn:catalog:X:Y:12345',
+          specimen_params: { 'gbif_occurrence_key' => '42', 'remote_source' => 'gbif', 'catalog_number' => '12345' },
           provider_taxonomy_params: {}, raw: {}
         )
       end
@@ -357,38 +439,82 @@ RSpec.describe SubmissionsController, type: :controller do
         instance_double(Morphosource::SpecimenSources::TaxonomyLinker, canonical_taxonomy_id: nil,
                                                                        taxonomy_id_array: [], taxonomy_params_array: [])
       end
-      let(:resolver) { instance_double(Morphosource::SpecimenSources::Resolver, sources: sources, find_by_id: idigbio_record) }
-
-      let(:create_params) do
-        { biological_specimen: { title: ['Test Title'] }, submission: { idigbio_id: 'uuid-1' } }
-      end
+      let(:sources) { [gbif, idigbio] }
+      let(:resolver) { instance_double(Morphosource::SpecimenSources::Resolver, sources: sources) }
+      let(:specimen_params) { {} }
 
       before do
         session[:submission] = {}
         allow(Morphosource::SpecimenSources::Resolver).to receive(:new).and_return(resolver)
         allow(Morphosource::SpecimenSources::TaxonomyLinker).to receive(:call).and_return(linker)
-        allow(subject).to receive(:create_work)
+        # Capture the specimen params create builds from the remote record, without creating works
+        allow(subject).to receive(:create_work_if_needed) do |work, request_params|
+          specimen_params.merge!(request_params[:biological_specimen].to_unsafe_h) if work == 'biological_specimen'
+        end
       end
 
-      context 'when iDigBio is the only source' do
-        let(:sources) { [Morphosource::SpecimenSources::IDigBioSource.new] }
+      def create_with(source, id)
+        post :create, params: { biological_specimen: { title: ['Test Title'] },
+                                submission: { remote_record_source: source, remote_record_id: id } }
+      end
 
-        it 'uses the selected record without resolving its occurrence ID again' do
+      context 'from the highest-priority source' do
+        it 'imports the selected record without resolving its occurrence ID again' do
+          allow(resolver).to receive(:find_by_id).with('gbif', '42').and_return(gbif_record)
           expect(resolver).not_to receive(:find_by_occurrence_id)
-          post :create, params: create_params
+          create_with('gbif', '42')
+          expect(Morphosource::SpecimenSources::TaxonomyLinker).to have_received(:call).with(gbif_record.taxonomy_param_sets)
+          expect(specimen_params).to include('gbif_occurrence_key' => '42', 'remote_source' => 'gbif')
+          expect(specimen_params).not_to have_key('idigbio_uuid')
         end
       end
 
-      context 'when another source is configured' do
-        let(:sources) do
-          [Morphosource::SpecimenSources::GbifSource.new, Morphosource::SpecimenSources::IDigBioSource.new]
+      context 'from a lower-priority source' do
+        before do
+          allow(resolver).to receive(:find_by_id).with('idigbio', 'uuid-1').and_return(idigbio_record)
         end
 
-        it 'resolves the occurrence ID to find the best source' do
+        it 'imports the higher-priority record for the occurrence, keeping the selected record IDs' do
           expect(resolver).to receive(:find_by_occurrence_id).with('urn:catalog:X:Y:12345')
-            .and_return(Morphosource::SpecimenSources::Resolver::Result.new(status: :not_found, candidates: []))
-          post :create, params: create_params
+            .and_return(Morphosource::SpecimenSources::Resolver::Result.new(status: :found, record: gbif_record, candidates: [gbif_record]))
+          create_with('idigbio', 'uuid-1')
+          expect(Morphosource::SpecimenSources::TaxonomyLinker).to have_received(:call).with(gbif_record.taxonomy_param_sets)
+          expect(specimen_params).to include(
+            'gbif_occurrence_key' => '42', 'remote_source' => 'gbif', 'idigbio_uuid' => 'uuid-1', 'idigbio_recordset_id' => 'rs-1'
+          )
         end
+
+        it 'imports the selected record when no higher-priority source has the occurrence' do
+          allow(resolver).to receive(:find_by_occurrence_id)
+            .and_return(Morphosource::SpecimenSources::Resolver::Result.new(status: :not_found, candidates: []))
+          create_with('idigbio', 'uuid-1')
+          expect(Morphosource::SpecimenSources::TaxonomyLinker).to have_received(:call).with(idigbio_record.taxonomy_param_sets)
+          expect(specimen_params).to include('idigbio_uuid' => 'uuid-1', 'remote_source' => 'idigbio')
+        end
+      end
+
+      context 'when the selected record cannot be retrieved' do
+        before do
+          allow(resolver).to receive(:find_by_id).with('gbif', '42').and_return(nil)
+          allow(Rails.logger).to receive(:error)
+        end
+
+        it 'alerts the user and logs that the specimen was created without its details' do
+          create_with('gbif', '42')
+          expect(controller.alert_message).to include("couldn't retrieve the GBIF record you selected")
+          expect(Rails.logger).to have_received(:error).with(/GBIF record 42 couldn't be retrieved/)
+        end
+      end
+
+      it 'does not alert when the selected record is retrieved' do
+        allow(resolver).to receive(:find_by_id).with('gbif', '42').and_return(gbif_record)
+        create_with('gbif', '42')
+        expect(controller.alert_message).to be_nil
+      end
+
+      it 'ignores a selection from an unknown source' do
+        expect(Morphosource::SpecimenSources::Resolver).not_to receive(:new)
+        create_with('nope', '1')
       end
     end
 

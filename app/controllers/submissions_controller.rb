@@ -12,7 +12,7 @@ class SubmissionsController < ApplicationController
   include SubmissionsControllerBehavior
 
   load_and_authorize_resource except: [:search_po_ajax, :search_taxonomy_ajax, :validate_remote_file_ajax,
-    :save_data, :organization_for_recordset, :organization_default_media_fields,
+    :save_data, :organization_for_dataset, :organization_default_media_fields,
     :new_taxonomy_submit, :new_processing_event_submit]
 
   before_action :instantiate_work_forms
@@ -69,11 +69,10 @@ class SubmissionsController < ApplicationController
     @po_type = submission_params[:biological_specimen_or_cultural_heritage_object]
     if @po_type == 'bso'
       @docs = search_biospec
-      @docs_idigbio_uuids = @docs.map{|d| d.idigbio_uuid}.flatten.compact.uniq
-      @idigbio = search_idigbio
+      @remote_search = search_specimen_sources
+      @local_matcher = Morphosource::SpecimenSources::LocalMatcher.new(@remote_search.hits, local_docs: @docs)
     elsif @po_type == 'cho'
       @docs = search_cho
-      @idigbio = {}
     end
     respond_to do |format|
       format.js
@@ -114,14 +113,11 @@ class SubmissionsController < ApplicationController
     render :json => response_object
   end
 
-  def organization_for_recordset
-    recordset_id = params[:recordset_id]
-
-    if Organization.where(recordset_id: recordset_id).count == 1
-      organization = Organization.where(recordset_id: recordset_id).first
-    else
-      organization = nil
-    end
+  # The organization whose datasets for a specimen record source include dataset_id, if exactly one does
+  def organization_for_dataset
+    source = Morphosource::SpecimenSources.for(params[:source]) if Morphosource::SpecimenSources.known?(params[:source])
+    organizations = source && params[:dataset_id].present? ? Organization.where(source.org_dataset_property => params[:dataset_id]) : []
+    organization = organizations.count == 1 ? organizations.first : nil
 
     if organization.present?
       status = 'OK'
@@ -211,16 +207,12 @@ class SubmissionsController < ApplicationController
     @submission.taxonomy_id_array = @submission.taxonomy_id_array.present? ? @submission.taxonomy_id_array.split(',') : []
     @submission.taxonomy_gbif_key_array = @submission.taxonomy_gbif_key_array.present? ? @submission.taxonomy_gbif_key_array.split(',') : []
 
-    if @submission.idigbio_id.present?
-      # Prefer the best source for the selected iDigBio record's occurrence ID, falling back to that record
-      resolver = Morphosource::SpecimenSources::Resolver.new(organization_id: @submission.organization_id)
-      idigbio_record = resolver.find_by_id(:idigbio, @submission.idigbio_id)
-      # With iDigBio the only source, resolving the occurrence ID would just fetch the same record again
-      other_sources = resolver.sources.reject { |source| source.key == :idigbio }
-      if other_sources.any? && idigbio_record&.occurrence_id.present?
-        result = resolver.find_by_occurrence_id(idigbio_record.occurrence_id)
+    if @submission.remote_record_id.present? && Morphosource::SpecimenSources.known?(@submission.remote_record_source)
+      record, selected_record = resolve_selected_remote_record
+      if record.nil?
+        # The record couldn't be fetched (e.g. a timeout), empty specimen created and user warned via flash message
+        @remote_import_failed_source = Morphosource::SpecimenSources.for(@submission.remote_record_source)
       end
-      record = result&.found? ? result.record : idigbio_record
 
       # What taxonomy does this specimen have? Do they exist in MS2 or create them?
       linker = Morphosource::SpecimenSources::TaxonomyLinker.call(record&.taxonomy_param_sets)
@@ -234,9 +226,11 @@ class SubmissionsController < ApplicationController
 
       # Get specimen params from the remote record
       specimen_params = record&.specimen_params || {}
-      # The selected iDigBio record is the same occurrence, so keep its IDs when another source supplied the metadata
-      if record && idigbio_record && record.source_key != :idigbio
-        specimen_params = specimen_params.merge(idigbio_record.specimen_params.slice('idigbio_uuid', 'idigbio_recordset_id'))
+      # The selected record is the same occurrence, so keep its IDs when another source supplied the metadata
+      if record && selected_record && record.source_key != selected_record.source_key
+        selected_source = selected_record.source
+        selected_id_fields = [selected_source.record_id_field, selected_source.dataset_id_field].map(&:to_s)
+        specimen_params = specimen_params.merge(selected_record.specimen_params.slice(*selected_id_fields))
       end
       params[:biological_specimen] = ActionController::Parameters.new(specimen_params)
     else
@@ -281,6 +275,7 @@ class SubmissionsController < ApplicationController
       end
     end
     reindex_catalog_works
+    log_remote_import_failure
 
     redirect_to main_app.hyrax_media_path(@submission.media_id, locale: 'en'), notice: flash_message, alert: alert_message if @submission.media_id
   end
@@ -290,7 +285,12 @@ class SubmissionsController < ApplicationController
   end
 
   def alert_message
-    I18n.t("morphosource.media.alert.browse_everything") if ( params[:selected_files].present? && params[:uploaded_files].present? )
+    alerts = []
+    alerts << I18n.t("morphosource.media.alert.browse_everything") if ( params[:selected_files].present? && params[:uploaded_files].present? )
+    if @remote_import_failed_source
+      alerts << I18n.t('morphosource.submission.remote_import_failed', source: @remote_import_failed_source.label)
+    end
+    alerts.join(' ').presence
   end
 
   def new_taxonomy_create(params)
@@ -696,30 +696,53 @@ class SubmissionsController < ApplicationController
   end
 
   def search_biospec
-    search_params = {}
-    biospec_search_params = submission_params.select{ |k,v| k.match(/^biospec_search_/) }.select{ |k,v| v.present? }
-    biospec_search_params.each do |k,v|
-      search_params[k.sub('biospec_search_', '')] = v
-    end
-    Morphosource::PhysicalObjectsSearchService.call(BiologicalSpecimen, search_params)
-  end
-
-  def search_idigbio
-    search_params = {}
-    biospec_search_params = submission_params.select{ |k,v| k.match(/^biospec_search_/) }.select{ |k,v| v.present? }
-    biospec_search_params.each do |k,v|
-      search_params[k.sub('biospec_search_', '')] = v
-    end
-    Morphosource::IDigBioSearchService.call(search_params)
+    Morphosource::PhysicalObjectsSearchService.call(BiologicalSpecimen, physical_object_search_terms('bso'))
   end
 
   def search_cho
-    search_params = {}
-    cho_search_params = submission_params.select{ |k,v| k.match(/^cultural_heritage_object_search_/) }.select{ |k,v| v.present? }
-    cho_search_params.each do |k,v|
-      search_params[k.sub('cultural_heritage_object_search_', '')] = v
-    end
-    Morphosource::PhysicalObjectsSearchService.call(CulturalHeritageObject, search_params)
+    Morphosource::PhysicalObjectsSearchService.call(CulturalHeritageObject, physical_object_search_terms('cho'))
+  end
+
+  # Searches the configured specimen record sources (GBIF, iDigBio, ...) in priority order
+  def search_specimen_sources
+    Morphosource::SpecimenSources::Resolver.new.search(physical_object_search_terms('bso'))
+  end
+
+  # The record selected from the search, and the record to import: a higher-priority source's record for the
+  # same occurrence ID when there is one in the specimen's organization, otherwise the selected record.
+  # @return [Array(Record, Record)] [record to import, selected record]; either may be nil if a lookup failed
+  def resolve_selected_remote_record
+    resolver = Morphosource::SpecimenSources::Resolver.new(organization_id: @submission.organization_id)
+    selected_record = resolver.find_by_id(@submission.remote_record_source, @submission.remote_record_id)
+    return [selected_record, selected_record] unless selected_record&.occurrence_id.present?
+
+    # The search already lists each occurrence under its highest-priority source, so only a selection
+    # from a lower-priority source (e.g. one outside the organization's datasets) needs resolving again
+    source_keys = resolver.sources.map(&:key)
+    selected_rank = source_keys.index(selected_record.source_key) || source_keys.length
+    return [selected_record, selected_record] if selected_rank.zero?
+
+    result = resolver.find_by_occurrence_id(selected_record.occurrence_id)
+    [result.found? ? result.record : selected_record, selected_record]
+  end
+
+  # So a specimen created without its selected remote record's details can be found and fixed
+  def log_remote_import_failure
+    return unless @remote_import_failed_source
+
+    Rails.logger.error "SubmissionsController#create: #{@remote_import_failed_source.label} record " \
+                       "#{@submission.remote_record_id} couldn't be retrieved, so specimen " \
+                       "#{@submission.biological_specimen_id} was created without its details"
+  end
+
+  # The non-blank search form fields for a physical object type, without their prefix,
+  # e.g. { 'occurrence_id' => 'MCZ:Mamm:44851' } from biospec_search_occurrence_id
+  def physical_object_search_terms(po_type)
+    prefix = "#{PhysicalObjectSearchHelper::PHYSICAL_OBJECT_SEARCH_FORMS.fetch(po_type)[:prefix]}_"
+    submission_params
+      .select { |k, v| k.start_with?(prefix) && v.present? }
+      .to_h
+      .transform_keys { |k| k.delete_prefix(prefix) }
   end
 
   def store_submission
@@ -762,7 +785,8 @@ class SubmissionsController < ApplicationController
                 :biological_specimen_or_cultural_heritage_object,
                 :po_saved_view,
                 :biological_specimen_id,
-                :idigbio_id,
+                :remote_record_source,
+                :remote_record_id,
                 :will_create_biological_specimen,
                 :cultural_heritage_object_id,
                 :will_create_cultural_heritage_object,

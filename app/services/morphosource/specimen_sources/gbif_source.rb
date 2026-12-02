@@ -86,7 +86,7 @@ module Morphosource
         return [] if query.empty?
 
         query << ['limit', limit]
-        result = Morphosource::Gbif.occurrence_search(RestClient::ParamsArray.new(query), timeout: SEARCH_TIMEOUT)
+        result = Morphosource::Gbif.occurrence_search(RestClient::ParamsArray.new(query), timeout: SEARCH_TIMEOUT, retry_rate_limits: false)
         raise SourceError, error_message(result) unless result[:status] == :success
 
         occurrences = Array(result[:data])

@@ -114,6 +114,12 @@ RSpec.describe Morphosource::SpecimenSources::GbifSource, :vcr do
       end
     end
 
+    it 'does not wait out GBIF rate limits' do
+      expect(Morphosource::Gbif).to receive(:occurrence_search)
+        .with(anything, hash_including(retry_rate_limits: false)).and_return(status: :success, data: [])
+      source.search({ 'catalog_number' => '1' })
+    end
+
     it 'raises SourceError when the API errors' do
       allow(Morphosource::Gbif).to receive(:occurrence_search).and_return(status: :error, message: 'timed out')
       expect { source.search({ 'catalog_number' => '1' }) }

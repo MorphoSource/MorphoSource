@@ -29,8 +29,9 @@ module Morphosource
       search_gbif(request_url)
     end
 
-    def self.occurrence_search(params, timeout: DEFAULT_TIMEOUT)
-      search_gbif("#{API_ENDPOINT}/occurrence/search", params, timeout: timeout)
+    # retry_rate_limits: false fails fast on a 429, for interactive requests that shouldn't wait out GBIF's throttle
+    def self.occurrence_search(params, timeout: DEFAULT_TIMEOUT, retry_rate_limits: true)
+      search_gbif("#{API_ENDPOINT}/occurrence/search", params, timeout: timeout, retry_rate_limits: retry_rate_limits)
     end
 
     def self.occurrence(key, timeout: DEFAULT_TIMEOUT)
@@ -42,8 +43,8 @@ module Morphosource
       search_gbif("#{API_ENDPOINT}/occurrence/#{key}/verbatim", {}, timeout: timeout)
     end
 
-    def self.search_gbif(request_url, params = {}, timeout: DEFAULT_TIMEOUT)
-      response = execute_request(request_url, params, timeout)
+    def self.search_gbif(request_url, params = {}, timeout: DEFAULT_TIMEOUT, retry_rate_limits: true)
+      response = execute_request(request_url, params, timeout, retry_rate_limits: retry_rate_limits)
       process_response(response)
     rescue RestClient::BadRequest => e
       RestClient.log.error("GBIF returned #{e.message} for #{request_url}")
@@ -53,7 +54,7 @@ module Morphosource
       jsend_error(e)
     end
 
-    def self.execute_request(request_url, params, timeout = DEFAULT_TIMEOUT)
+    def self.execute_request(request_url, params, timeout = DEFAULT_TIMEOUT, retry_rate_limits: true)
       attempt = 0
       begin
         RestClient::Request.execute(method: 'get',
@@ -61,6 +62,8 @@ module Morphosource
                                     headers: { params: params },
                                     timeout: timeout)
       rescue RestClient::TooManyRequests
+        raise unless retry_rate_limits
+
         delay = RATE_LIMIT_RETRY_DELAYS[attempt]
         if delay.nil?
           RestClient.log.error("GBIF rate limited #{request_url} through #{RATE_LIMIT_RETRY_DELAYS.size} retries, giving up")

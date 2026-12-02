@@ -211,6 +211,13 @@ RSpec.describe Morphosource::Gbif do
       expect(RestClient::Request).to have_received(:execute).exactly(4).times
       expect(described_class).to have_received(:sleep).with(8)
     end
+
+    it 'returns an error at once, without retrying, when retries are off' do
+      allow(RestClient::Request).to receive(:execute).and_raise(RestClient::TooManyRequests)
+      expect(described_class.occurrence_search({ occurrenceID: 'x' }, retry_rate_limits: false)[:status]).to eq(:error)
+      expect(RestClient::Request).to have_received(:execute).once
+      expect(described_class).not_to have_received(:sleep)
+    end
   end
 
   describe 'timeouts' do

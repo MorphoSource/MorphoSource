@@ -1,6 +1,8 @@
 require 'rails_helper'
 
 RSpec.describe Morphosource::RemoveCollectionAccessGrantsJob do
+  include ActiveJob::TestHelper
+
   let(:collection_id) { 'team001' }
 
   let(:media) do
@@ -126,6 +128,45 @@ RSpec.describe Morphosource::RemoveCollectionAccessGrantsJob do
       described_class.perform_now(collection_id: collection_id, work_id: ['missing001', media.id])
 
       expect(media.reload.edit_groups).to eq(['other001_managers'])
+    end
+
+    context 'with a migrated device whose Fedora copy remains' do
+      let(:user) { FactoryBot.create(:user) }
+      let(:legacy_device) do
+        FactoryBot.create(:device, title: ['device'], creator: [user.ms_id], depositor: user.ms_id)
+      end
+
+      it 'updates the Valkyrie ACL without saving or reindexing the Fedora copy' do
+        legacy_device.edit_groups = ['team001_managers', 'admin']
+        legacy_device.save!
+        MigrateResourcesJob.perform_now(ids: [legacy_device.id])
+
+        described_class.perform_now(collection_id: collection_id, work_id: legacy_device.id)
+
+        expect(Hyrax.query_service.find_by(id: legacy_device.id).permission_manager.edit_groups.to_a).to eq(['admin'])
+        expect(legacy_device.reload.edit_groups).to contain_exactly('team001_managers', 'admin')
+        expect(SolrDocument.find(legacy_device.id)['has_model_ssim']).to include('DeviceResource')
+        expect(SolrDocument.find(legacy_device.id)['edit_access_group_ssim']).to eq(['admin'])
+      end
+
+      it 'removes organization grants assigned after migration when the organization is destroyed' do
+        organization = FactoryBot.create(:organization_collection, depositor: user.ms_id)
+        groups = ["#{organization.id}_managers", "#{organization.id}_editors"]
+        MigrateResourcesJob.perform_now(ids: [legacy_device.id])
+        change_set = Hyrax::ChangeSet.for(Hyrax.query_service.find_by(id: legacy_device.id))
+        change_set.organization_id = [organization.id]
+        transaction = Morphosource::Transactions::Device::WorkUpdate.new(steps: [
+          'device_change_set.update_organization_access', 'change_set.apply',
+          'work_resource.save_acl', 'work_resource.update_work_members'
+        ])
+        expect(transaction.call(change_set)).to be_success
+        expect(Hyrax.query_service.find_by(id: legacy_device.id).permission_manager.edit_groups.to_a).to include(*groups)
+        expect(legacy_device.reload.edit_groups & groups).to be_empty
+
+        perform_enqueued_jobs(only: described_class) { organization.destroy }
+
+        expect(Hyrax.query_service.find_by(id: legacy_device.id).permission_manager.edit_groups.to_a & groups).to be_empty
+      end
     end
   end
 end

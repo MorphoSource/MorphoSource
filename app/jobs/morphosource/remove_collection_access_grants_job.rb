@@ -62,7 +62,12 @@ module Morphosource
 
       groups = self.class.group_names(collection_id, roles)
       Array(work_id).each do |id|
-        work = ActiveFedora::Base.find(id)
+        work = find_work(id)
+        if work.is_a?(Valkyrie::Resource)
+          remove_valkyrie_grants(work, groups)
+          next
+        end
+
         if (granted_groups(work) & groups).any?
           work.edit_groups -= groups
           work.download_groups -= groups
@@ -71,20 +76,26 @@ module Morphosource
           work.save!
         end
         InheritPermissionsJob.perform_later(work) if work.is_a? Media
-      rescue ActiveFedora::ObjectNotFoundError, Ldp::Gone
-        remove_valkyrie_grants(id, groups, collection_id)
+      rescue ActiveFedora::ObjectNotFoundError, Valkyrie::Persistence::ObjectNotFoundError, Hyrax::ObjectNotFoundError, Ldp::Gone
+        Rails.logger.warn("[RemoveCollectionAccessGrantsJob] #{id} could not be loaded; #{collection_id} grants left in place")
       end
     end
 
     private
 
+    def find_work(id)
+      # Migrated records can still have an outdated Fedora copy.
+      Hyrax.query_service.postgres_service.find_by(id: Valkyrie::ID.new(id))
+    rescue Valkyrie::Persistence::ObjectNotFoundError
+      ActiveFedora::Base.find(id)
+    end
+
     def granted_groups(work)
       work.edit_groups + work.download_groups + work.read_groups + work.discover_groups
     end
 
-    # Valkyrie records, such as DeviceResource carrying its organization's groups, aren't in Fedora.
-    def remove_valkyrie_grants(id, groups, collection_id)
-      manager = Hyrax.query_service.find_by(id: id).permission_manager
+    def remove_valkyrie_grants(work, groups)
+      manager = work.permission_manager
       return if (granted_groups(manager).to_a & groups).empty?
 
       manager.edit_groups = manager.edit_groups.to_a - groups
@@ -92,8 +103,6 @@ module Morphosource
       manager.read_groups = manager.read_groups.to_a - groups
       manager.discover_groups = manager.discover_groups.to_a - groups
       manager.acl.save
-    rescue Valkyrie::Persistence::ObjectNotFoundError, Hyrax::ObjectNotFoundError, Ldp::Gone
-      Rails.logger.warn("[RemoveCollectionAccessGrantsJob] #{id} could not be loaded; #{collection_id} grants left in place")
     end
   end
 end

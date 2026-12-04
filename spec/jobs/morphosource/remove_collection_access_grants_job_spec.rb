@@ -39,7 +39,9 @@ RSpec.describe Morphosource::RemoveCollectionAccessGrantsJob do
 
     it 'enqueues every record granting the collection groups except FileSets' do
       expect(described_class.enqueue_for(collection_id)).to contain_exactly(media.id, specimen.id)
-      expect(described_class).to have_been_enqueued.with(collection_id: collection_id, work_id: match_array([media.id, specimen.id]))
+      expect(described_class).to have_been_enqueued.with(
+        collection_id: collection_id, work_id: match_array([media.id, specimen.id]), roles: Collection::DEFAULT_GROUP_ROLES
+      )
     end
 
     it 'logs a FileSet with no parent Media instead of enqueueing it' do
@@ -96,6 +98,28 @@ RSpec.describe Morphosource::RemoveCollectionAccessGrantsJob do
       expect(unrelated).not_to receive(:save!)
 
       described_class.perform_now(collection_id: collection_id, work_id: unrelated.id)
+    end
+
+    it 'removes only the groups for the roles it is given' do
+      described_class.perform_now(collection_id: collection_id, work_id: media.id, roles: %w[managers viewers])
+
+      media.reload
+      expect(media.edit_groups).to eq(['other001_managers'])
+      expect(media.read_groups).to be_empty
+      expect(media.download_groups).to eq(['team001_downloaders'])
+    end
+
+    it 'removes an organization group from a Valkyrie device' do
+      device = FactoryBot.valkyrie_create(:device_resource, title: ['device'], modality: ['Photogrammetry'])
+      manager = device.permission_manager
+      manager.edit_groups = ['org001_managers', 'org001_editors', 'admin']
+      manager.acl.save
+
+      expect(described_class.enqueue_for('org001')).to include(device.id.to_s)
+
+      described_class.perform_now(collection_id: 'org001', work_id: device.id.to_s)
+
+      expect(Hyrax.query_service.find_by(id: device.id).permission_manager.edit_groups.to_a).to eq(['admin'])
     end
 
     it 'skips a record missing from Fedora and continues' do

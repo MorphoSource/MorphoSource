@@ -351,7 +351,7 @@ class Collection < ActiveFedora::Base
     end
 
     def remove_access_grants
-      Morphosource::RemoveCollectionAccessGrantsJob.enqueue_for(id)
+      Morphosource::RemoveCollectionAccessGrantsJob.enqueue_for(id, roles: self.class::DEFAULT_GROUP_ROLES)
     end
 
     def add_date_uploaded

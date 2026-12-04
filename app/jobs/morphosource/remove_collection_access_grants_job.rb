@@ -14,21 +14,23 @@ module Morphosource
     # plus the parent Media of every FileSet still granting them.
     #
     # @param collection_id [String]
+    # @param roles [Array<String>] the deleted collection type's roles, e.g. MediaList::DEFAULT_GROUP_ROLES
     # @return [Array<String>] the ids enqueued
-    def self.enqueue_for(collection_id)
-      ids = (granted_ids(collection_id, file_sets: false) + parent_media_ids(collection_id)).uniq
-      ids.each_slice(BATCH_SIZE) { |batch| perform_later(collection_id: collection_id, work_id: batch) }
+    def self.enqueue_for(collection_id, roles: ::Collection::DEFAULT_GROUP_ROLES)
+      ids = (granted_ids(collection_id, roles, file_sets: false) + parent_media_ids(collection_id, roles)).uniq
+      ids.each_slice(BATCH_SIZE) { |batch| perform_later(collection_id: collection_id, work_id: batch, roles: roles) }
       ids
     end
 
     # @param collection_id [String]
+    # @param roles [Array<String>]
     # @return [Array<String>]
-    def self.group_names(collection_id)
-      ::Collection::DEFAULT_GROUP_ROLES.map { |role| "#{collection_id}_#{role}" }
+    def self.group_names(collection_id, roles = ::Collection::DEFAULT_GROUP_ROLES)
+      roles.map { |role| "#{collection_id}_#{role}" }
     end
 
-    def self.granted_ids(collection_id, file_sets:)
-      groups = group_names(collection_id).map { |group| "\"#{group}\"" }.join(' OR ')
+    def self.granted_ids(collection_id, roles, file_sets:)
+      groups = group_names(collection_id, roles).map { |group| "\"#{group}\"" }.join(' OR ')
       grants = ACCESS_TYPES.map { |type| "#{type}_access_group_ssim:(#{groups})" }.join(' OR ')
       models = "has_model_ssim:(#{FILE_SET_MODELS.map { |model| "\"#{model}\"" }.join(' OR ')})"
 
@@ -38,8 +40,8 @@ module Morphosource
     end
     private_class_method :granted_ids
 
-    def self.parent_media_ids(collection_id)
-      file_set_ids = granted_ids(collection_id, file_sets: true)
+    def self.parent_media_ids(collection_id, roles)
+      file_set_ids = granted_ids(collection_id, roles, file_sets: true)
       return [] if file_set_ids.empty?
 
       parents = Morphosource::SolrService.new.get_docs(
@@ -55,10 +57,10 @@ module Morphosource
     end
     private_class_method :parent_media_ids
 
-    def perform(collection_id: nil, work_id: nil)
+    def perform(collection_id: nil, work_id: nil, roles: ::Collection::DEFAULT_GROUP_ROLES)
       return false if collection_id.blank? || work_id.blank?
 
-      groups = self.class.group_names(collection_id)
+      groups = self.class.group_names(collection_id, roles)
       Array(work_id).each do |id|
         work = ActiveFedora::Base.find(id)
         if (granted_groups(work) & groups).any?
@@ -70,8 +72,7 @@ module Morphosource
         end
         InheritPermissionsJob.perform_later(work) if work.is_a? Media
       rescue ActiveFedora::ObjectNotFoundError, Ldp::Gone
-        Rails.logger.warn("[RemoveCollectionAccessGrantsJob] #{id} could not be loaded from Fedora; " \
-                          "#{collection_id} grants left in place")
+        remove_valkyrie_grants(id, groups, collection_id)
       end
     end
 
@@ -79,6 +80,20 @@ module Morphosource
 
     def granted_groups(work)
       work.edit_groups + work.download_groups + work.read_groups + work.discover_groups
+    end
+
+    # Valkyrie records, such as DeviceResource carrying its organization's groups, aren't in Fedora.
+    def remove_valkyrie_grants(id, groups, collection_id)
+      manager = Hyrax.query_service.find_by(id: id).permission_manager
+      return if (granted_groups(manager).to_a & groups).empty?
+
+      manager.edit_groups = manager.edit_groups.to_a - groups
+      manager.download_groups = manager.download_groups.to_a - groups
+      manager.read_groups = manager.read_groups.to_a - groups
+      manager.discover_groups = manager.discover_groups.to_a - groups
+      manager.acl.save
+    rescue Valkyrie::Persistence::ObjectNotFoundError, Hyrax::ObjectNotFoundError, Ldp::Gone
+      Rails.logger.warn("[RemoveCollectionAccessGrantsJob] #{id} could not be loaded; #{collection_id} grants left in place")
     end
   end
 end

@@ -10,7 +10,7 @@ module Morphosource
                :contact_person,
                :country,
                :download_permission,
-               :download_reviewer,
+               :download_reviewers,
                :institution_code,
                :gbif_dataset_key,
                :institution_name,

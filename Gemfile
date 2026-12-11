@@ -51,7 +51,7 @@ gem 'activejob-status'
 
 gem 'webpacker', '~> 4.x'
 
-gem 'puma', '~> 5.5.0'
+gem 'puma', '~> 5.6.9'
 gem 'puma_worker_killer'
 
 gem 'minitar'
@@ -60,6 +60,9 @@ gem 'zipline', '~> 1.0'
 gem 'zip_tricks'
 gem 'interval_response'
 gem 'http'
+
+# Valkyrie S3/object storage support
+gem 'valkyrie-shrine'
 
 gem 'rest-client', '~> 2.0'
 

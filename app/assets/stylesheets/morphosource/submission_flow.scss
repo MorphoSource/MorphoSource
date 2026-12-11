@@ -225,18 +225,6 @@
       border-bottom: 1px solid #D2D2D2;
     }
 
-    .object-search-result {
-      min-height: 100px;
-    }
-
-    .row-striped:nth-child(odd){
-      background-color: #F2F2F2;
-    }
-
-    #submission_bso_search_results {
-      margin-top: 2em;
-    }
-
     .showcase-edit {
       .nav-tabs {
         background-color: unset;
@@ -371,4 +359,390 @@
 
 #masthead {
   border: 0;
+}
+/* Physical object search (submission step 3): search form, and results from MorphoSource and specimen record sources */
+$po-search-radius: 8px;
+$po-search-border: #dfe3e8;
+$po-search-muted: #6b7380;
+$po-search-surface: #f7f9fb;
+$po-search-warning: #8a5a00;
+$po-search-warning-bg: #fff6e0;
+$po-search-existing: $success;
+// The search form and results use two text sizes: the standard 14px (inherited) and this one for secondary text
+$po-search-small-font-size: 12px;
+
+.submission-v2 {
+  .po-search-card {
+    border: 1px solid $po-search-border;
+    border-radius: $po-search-radius;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+    padding: 1.5rem 1.5rem 1.25rem;
+    text-align: left;
+
+    .form-control::placeholder {
+      color: #a3a9b3;
+    }
+  }
+
+  .po-search-divider {
+    align-items: center;
+    color: $po-search-muted;
+    display: flex;
+    font-size: $po-search-small-font-size;
+    letter-spacing: 0.08em;
+    margin: 1rem 0 0.75rem;
+    text-transform: uppercase;
+
+    &::before,
+    &::after {
+      border-top: 1px solid $po-search-border;
+      content: '';
+      flex: 1;
+    }
+
+    span {
+      padding: 0 0.75rem;
+    }
+  }
+
+  .po-search-card-footer {
+    align-items: center;
+    border-top: 1px solid $po-search-border;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+  }
+
+  .po-search-scope {
+    color: $po-search-muted;
+    font-size: $po-search-small-font-size;
+
+    .fas {
+      color: $ms-blue;
+      margin-right: 0.25rem;
+    }
+  }
+
+  .po-search-loading {
+    padding-bottom: 1rem;
+    text-align: center;
+
+    .ui-loading {
+      min-height: 60px;
+    }
+  }
+
+  // no margin: as the panel's last child, a bottom margin would collapse through it and expose the page background
+  .po-search-loading-text {
+    color: $po-search-muted;
+    margin: 0;
+  }
+
+  .po-search-results {
+    animation: po-search-fade-in 0.2s ease-out;
+    background: $po-search-surface;
+    border: 1px solid $po-search-border;
+    border-radius: $po-search-radius;
+    padding: 1.25rem;
+    text-align: left;
+  }
+
+  .po-search-results-header {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .po-search-close {
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    color: $po-search-muted;
+    height: 2rem;
+    width: 2rem;
+
+    &:hover,
+    &:focus {
+      background: $po-search-border;
+      color: $font-color;
+    }
+  }
+
+  .po-search-empty {
+    color: $po-search-muted;
+    padding: 2rem 1rem;
+    text-align: center;
+
+    .fas {
+      color: $line-inactive-color;
+      font-size: 2rem;
+      margin-bottom: 0.75rem;
+    }
+
+    p {
+      margin: 0 auto;
+      max-width: 32rem;
+    }
+  }
+
+  .po-search-column {
+    margin-bottom: 1rem;
+  }
+
+  .po-search-panel {
+    background: white;
+    border: 1px solid $po-search-border;
+    border-radius: $po-search-radius;
+    overflow: hidden;
+  }
+
+  .po-search-panel-header {
+    align-items: center;
+    border-bottom: 1px solid $po-search-border;
+    display: flex;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+  }
+
+  .po-search-panel-title {
+    font-size: inherit;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin: 0;
+    text-transform: uppercase;
+
+    .fas {
+      color: $ms-blue;
+      margin-right: 0.35rem;
+    }
+  }
+
+  .po-search-count {
+    background: $ms-blue;
+    border-radius: 999px;
+    color: white;
+    font-size: $po-search-small-font-size;
+    font-weight: 700;
+    min-width: 1.75rem;
+    padding: 0.15rem 0.55rem;
+    text-align: center;
+  }
+
+  .po-search-panel-empty {
+    color: $po-search-muted;
+    margin: 0;
+    padding: 1.5rem 1rem;
+    text-align: center;
+  }
+
+  .po-search-sources {
+    border-bottom: 1px solid $po-search-border;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.6rem 1rem;
+  }
+
+  .po-search-source {
+    background: $po-search-surface;
+    border: 1px solid $po-search-border;
+    border-radius: 999px;
+    color: $font-color;
+    font-size: $po-search-small-font-size;
+    padding: 0.1rem 0.6rem;
+
+    .fas {
+      color: $po-search-existing;
+      margin-right: 0.15rem;
+    }
+
+    &.is-unavailable {
+      background: $po-search-warning-bg;
+      border-color: lighten($po-search-warning, 50%);
+      color: $po-search-warning;
+
+      .fas {
+        color: $po-search-warning;
+      }
+    }
+  }
+
+  .po-search-notice {
+    background: lighten($ms-blue, 70%);
+    border-bottom: 1px solid $po-search-border;
+    font-size: $po-search-small-font-size;
+    padding: 0.6rem 1rem;
+
+    .fas {
+      color: $ms-blue;
+      margin-right: 0.35rem;
+    }
+  }
+
+  .po-search-notice-warning {
+    background: $po-search-warning-bg;
+    color: $po-search-warning;
+
+    .fas {
+      color: $po-search-warning;
+    }
+  }
+
+  .po-search-list {
+    list-style: none;
+    margin: 0;
+    max-height: 32rem;
+    overflow-y: auto;
+    padding: 0;
+  }
+
+  .po-search-item {
+    align-items: center;
+    border-bottom: 1px solid $po-search-border;
+    display: flex;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    transition: background-color 0.15s ease;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &:hover {
+      background: $po-search-surface;
+    }
+
+    &.is-in-morphosource {
+      box-shadow: inset 3px 0 0 $po-search-existing;
+    }
+  }
+
+  .po-search-item-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .po-search-item-heading {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .po-search-item-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .po-search-item-subtitle {
+    color: $po-search-muted;
+    font-size: $po-search-small-font-size;
+  }
+
+  .po-search-item-occurrence {
+    font-size: $po-search-small-font-size;
+    margin-top: 0.15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    code {
+      background: none;
+      color: $po-search-muted;
+      // Bootstrap shrinks code to 87.5%
+      font-size: inherit;
+      padding: 0;
+    }
+  }
+
+  .po-search-item-label {
+    color: $po-search-muted;
+    font-weight: 600;
+    margin-right: 0.25rem;
+  }
+
+  .po-search-item-links {
+    display: flex;
+    flex-wrap: wrap;
+    font-size: $po-search-small-font-size;
+    gap: 0.25rem 0.85rem;
+    margin-top: 0.3rem;
+  }
+
+  .po-search-linked,
+  .po-search-also-in {
+    color: $po-search-muted;
+
+    &:hover {
+      color: $link-hover-font-color;
+    }
+  }
+
+  .po-search-item-action {
+    align-items: flex-end;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: 0.35rem;
+
+    .btn {
+      min-width: 6.5rem;
+    }
+  }
+
+  .po-search-existing {
+    color: $po-search-existing;
+    font-size: $po-search-small-font-size;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .specimen-source-badge {
+    background: $po-search-muted;
+    border-radius: 4px;
+    color: white;
+    flex-shrink: 0;
+    font-size: $po-search-small-font-size;
+    font-weight: 700;
+    line-height: 1.4;
+    padding: 0 0.4rem;
+  }
+
+  .specimen-source-badge-gbif {
+    background: #4e7f2b;
+  }
+
+  .specimen-source-badge-idigbio {
+    background: #1f6f8b;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .submission-v2 {
+    .po-search-item {
+      align-items: stretch;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .po-search-item-action {
+      align-items: center;
+      flex-direction: row;
+      justify-content: space-between;
+    }
+  }
+}
+
+@keyframes po-search-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .submission-v2 .po-search-results {
+    animation: none;
+  }
 }

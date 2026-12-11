@@ -129,11 +129,21 @@ module Morphosource
     end
 
     def source_of_record
-      if solr_document.idigbio_uuid.present?
-        'iDigBio'
-      else
-        ''
-      end
+      solr_document.remote_record_source&.label || ''
+    end
+
+    def source_of_record_url
+      solr_document.remote_record_url
+    end
+
+    def gbif_occurrence_url
+      key = Array(solr_document.gbif_occurrence_key).first
+      key.present? ? Morphosource::SpecimenSources.for(:gbif).record_url(key) : ''
+    end
+
+    def gbif_dataset_url
+      key = Array(solr_document.gbif_dataset_key).first
+      key.present? ? Morphosource::SpecimenSources.for(:gbif).dataset_url(key) : ''
     end
 
     # displays number of media for physical objects in catalog search results

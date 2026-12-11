@@ -14,7 +14,7 @@
       <%= f.input :description, label: 'Description' %>
       <%= render_edit_field_partial('sex', f: f) %>
       <%= render_edit_field_partial('is_type_specimen', f: f) %>
-      <%= @presenter.attribute_to_html(:source_of_record, render_as: :showcase_idigbio_link, include_empty: true, html_dl: false) %>
+      <%= @presenter.attribute_to_html(:source_of_record, link: @presenter.source_of_record_url, render_as: :showcase_idigbio_link, include_empty: true, html_dl: false) %>
       <%= @presenter.attribute_to_html(:date_uploaded, render_as: :showcase_date, include_empty: true, html_dl: false) %>
       <% if @presenter.parent_organization.present? %>
         <%= @presenter.attribute_to_html(
@@ -39,6 +39,7 @@
       <%= f.input :occurrence_id, label_wrapper_html: { class: 'recommended-flag' }  %>
       <%= hidden_field_tag "existing_occurrence_id", f.object.occurrence_id %>
       <%= hidden_field_tag "existing_idigbio_uuid", f.object.idigbio_uuid %>
+      <%= hidden_field_tag "existing_gbif_occurrence_key", f.object.gbif_occurrence_key %>
       <%= f.input :identifier, label: 'External Identifier', as: :multi_value %>
       <%= f.input :related_url, label: 'External URL', as: :multi_value %>
       <%#= f.input :idigbio_uuid %>

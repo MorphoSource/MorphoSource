@@ -1,0 +1,51 @@
+<%# Physical objects already in MorphoSource. Locals: po_type ('bso' or 'cho'), docs (SolrDocuments) %>
+<section class="po-search-panel" aria-labelledby="morphosource_search_results_heading">
+  <header class="po-search-panel-header">
+    <h6 id="morphosource_search_results_heading" class="po-search-panel-title">
+      <i class="fas fa-database" aria-hidden="true"></i>
+      <%= t('morphosource.submission.po_search.morphosource_heading') %>
+    </h6>
+    <span class="po-search-count"><%= docs.count %></span>
+  </header>
+
+  <% if docs.empty? %>
+    <p class="po-search-panel-empty"><%= t('morphosource.submission.po_search.morphosource_empty') %></p>
+  <% else %>
+    <% if docs.count >= 100 %>
+      <div class="po-search-notice" role="status">
+        <i class="fas fa-info-circle" aria-hidden="true"></i>
+        <%= t('morphosource.submission.po_search.morphosource_truncated') %>
+      </div>
+    <% end %>
+
+    <ul class="po-search-list">
+      <% docs.each do |doc| %>
+        <% routes = Rails.application.routes.url_helpers %>
+        <% obj_url = po_type == 'bso' ? routes.hyrax_biological_specimen_path(doc.id) : routes.hyrax_cultural_heritage_object_path(doc.id) %>
+        <li class="po-search-item">
+          <div class="po-search-item-body">
+            <div class="po-search-item-title"><%= doc.sortable_title %></div>
+            <% if po_type == 'bso' && doc['taxonomy_tesim'].present? %>
+              <div class="po-search-item-taxon"><em><%= doc['taxonomy_tesim'].first %></em></div>
+            <% end %>
+            <div class="po-search-item-links">
+              <%= link_to t('morphosource.submission.po_search.view_in_morphosource'), obj_url, target: '_blank', rel: 'noopener' %>
+              <% if po_type == 'bso' %>
+                <% specimen_source_links(doc).each do |label, url| %>
+                  <%= specimen_source_link(url, class: 'po-search-linked') do %>
+                    <i class="fas fa-link" aria-hidden="true"></i> <%= t('morphosource.submission.po_search.linked_to', source: label) %>
+                  <% end %>
+                <% end %>
+              <% end %>
+            </div>
+          </div>
+          <div class="po-search-item-action">
+            <a href="#" data-object-id="<%= doc.id %>" data-organization-id="<%= doc['organization_id_tesim']&.first || '' %>" class="btn btn-primary btn-sm use-morphosource-object">
+              <%= t('morphosource.submission.po_search.use') %>
+            </a>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

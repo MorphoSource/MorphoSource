@@ -5,9 +5,8 @@
 # raising MissingConfiguration if this block is skipped. Routes remain gated
 # by Hyrax.config.enable_identity_provider? in config/routes.rb.
 Doorkeeper::OpenidConnect.configure do
-  # OIDC spec requires a full HTTPS URL as the issuer, not just a hostname.
-  # Evaluated per request: Hyrax.config.host_name is not set until config/initializers/hyrax.rb runs, after this file loads.
-  issuer do
+  # Initializer runs before Hyrax's initializer that would set Hyrax.config.host_name, so lazily instantiate issuer with a block
+  issuer do |*_args|
     Rails.env.production? ? "https://#{Hyrax.config.host_name}" : "http://#{ENV.fetch('HOST_NAME', 'localhost')}:#{ENV.fetch('PORT', '3000')}"
   end
 

@@ -673,6 +673,9 @@ Rails.application.routes.draw do
     get 'media/:id/iiif/manifest/v3', to: 'morphosource/manifests#get_manifest_link', as: 'media_get_manifest_link_v3', defaults: { format: 'json', version: 'v3' }
     get 'media/:id/iiif/manifest/v4', to: 'morphosource/manifests#get_manifest_link', as: 'media_get_manifest_link_v4', defaults: { format: 'json', version: 'v4' }
 
+    # Media Cart contents for the API key's user
+    get 'media-cart', to: 'morphosource/api/media_cart#index', as: 'media_cart', defaults: { format: 'json' }
+
     # Generate media download link for API
     post 'download/:id', to: 'morphosource/media_api_downloads#api_generate_download', as: 'media_generate_download', defaults: { format: 'json' }
 
@@ -711,7 +714,7 @@ Rails.application.routes.draw do
 
   ### WEB SUBMISSION ###
   resources :submissions, only: [ :new, :create, :search_bso_ajax,
-    :search_taxonomy_ajax, :validate_remote_file_ajax, :organization_for_recordset, :organization_default_media_fields,
+    :search_taxonomy_ajax, :validate_remote_file_ajax, :organization_for_dataset, :organization_default_media_fields,
     :new_taxonomy_submit, :new_processing_event_submit] do
     collection do
       # AJAX in-submission-flow methods
@@ -719,7 +722,7 @@ Rails.application.routes.draw do
       post 'search_po_ajax'
       post 'save_data'
       get 'search_taxonomy_ajax'
-      get 'organization_for_recordset'
+      get 'organization_for_dataset'
       get 'organization_default_media_fields'
       # AJAX physical object or media edit page submission methods
       post 'new_organization_submit'

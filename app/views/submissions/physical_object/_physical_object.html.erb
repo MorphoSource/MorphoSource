@@ -10,20 +10,20 @@
     id="submission_bso_search_section"
     class="<%= @submission.biological_specimen_or_cultural_heritage_object == 'bso' ? '' : 'hide' %>"
   >
-    <%= render(partial: 'submissions/physical_object/bso_search') %>
+    <%= render(partial: 'submissions/physical_object/physical_object_search_form', locals: { po_type: 'bso' }) %>
   </div>
   
   <div
     id="submission_cho_search_section"
     class="<%= @submission.biological_specimen_or_cultural_heritage_object == 'cho' ? '' : 'hide' %>"
   >
-    <%= render(partial: 'submissions/physical_object/cho_search') %>
+    <%= render(partial: 'submissions/physical_object/physical_object_search_form', locals: { po_type: 'cho' }) %>
   </div>
 
   <div id="submission_po_search_results_container">
     <%= render(
       partial: 'submissions/physical_object/physical_object_search_results',
-      locals: { po_type: '', docs: [], docs_idigbio_uuids: [], idigbio: {}, show: false, loading: true }) 
+      locals: { po_type: '', docs: [], remote_search: nil, local_matcher: nil, show: false, loading: true })
     %>
   </div>
 </div>

@@ -534,6 +534,24 @@ RSpec.describe MorphosourceHelper, type: :helper do
     end
   end
 
+  describe '#group_title_link' do
+    it 'links a project by its id and title' do
+      project = FactoryBot.create(:project, title: ['Fish scans'])
+
+      expect(helper.group_title_link(project.id)).to have_link("Project #{project.id}: Fish scans")
+    end
+
+    it 'labels a collection that does not exist' do
+      expect(helper.group_title_link('000000000')).to eq('Deleted collection 000000000')
+    end
+
+    it 'labels a collection that Fedora reports as deleted' do
+      allow(Collection).to receive(:find).with('000373825').and_raise(Ldp::Gone)
+
+      expect(helper.group_title_link('000373825')).to eq('Deleted collection 000373825')
+    end
+  end
+
   describe 'grouped_access_list' do
     let(:owner)                 { FactoryBot.create(:contributor) }
     let(:depositor)             { FactoryBot.create(:contributor) }

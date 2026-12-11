@@ -52,6 +52,14 @@ describe Morphosource::Derivatives::Processors::CTImageSeries do
         end
       end
 
+      context "where input 7z file does not exist" do
+        let(:file_name) { File.join(fixture_path, 'fake.7z') }
+
+        it "raises Errno::ENOENT" do
+          expect { subject.process }.to raise_error Errno::ENOENT
+        end
+      end
+
       context "ZIP archive format" do
         let(:file_name) { File.join(fixture_path, 'dcm_stack/dcm_stack.zip') }
 
@@ -64,6 +72,16 @@ describe Morphosource::Derivatives::Processors::CTImageSeries do
 
       context "TAR archive format" do
         let(:file_name) { File.join(fixture_path, 'dcm_stack/dcm_stack.tar') }
+
+        it "produces the derivative dcm" do
+          subject.process
+          expect(File.exist?(derivative_path)).to be true
+          expect(File.size(derivative_path)).to be > 10000
+        end
+      end
+
+      context "7z archive format" do
+        let(:file_name) { File.join(fixture_path, 'dcm_stack/dcm_stack.7z') }
 
         it "produces the derivative dcm" do
           subject.process

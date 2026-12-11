@@ -39,7 +39,7 @@ $( document ).ready(function() {
       maxNumberOfFiles: 1,
       maxRetries: 5,
       retryTimeout: 500,
-      acceptFileTypes: /(\.|\/)(zip|tar|ply|stl|obj|x3d|glb|gltf|bin|wrl|png|gif|bmp|dcm|dicom|jpe?g|jpeg2000|svg|tif?f|mtl|pdf|wmv|mov|avi|mpe?g|m4v|mp4|dng|nef|crw|cr2|cr3|iiq|arw|raw|rw2)$/i,
+      acceptFileTypes: /(\.|\/)(zip|tar|7z|ply|stl|obj|x3d|glb|gltf|bin|wrl|png|gif|bmp|dcm|dicom|jpe?g|jpeg2000|svg|tif?f|mtl|pdf|wmv|mov|avi|mpe?g|m4v|mp4|dng|nef|crw|cr2|cr3|iiq|arw|raw|rw2)$/i,
       add: function (e, data) {
         let add_files_async = function(that, e, data) {
           $.getJSON(

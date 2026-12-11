@@ -445,6 +445,24 @@ RSpec.describe BatchSubmissionTools::Ms2Batch::BatchFileValidator do
     end
   end
 
+  describe '#valid_file_type?' do
+    before do
+      allow(validator).to receive(:valid_media_types).and_return(
+        ['Image', 'Video', 'CTImageSeries', 'PhotogrammetryImageSeries', 'Mesh', 'SequentialSectionImageSeries', 'Other']
+      )
+    end
+
+    ['CTImageSeries', 'PhotogrammetryImageSeries', 'Mesh', 'SequentialSectionImageSeries', 'Other'].each do |media_type|
+      it "accepts 7z archives for #{media_type}" do
+        expect(validator.send(:valid_file_type?, '.7z', media_type)).to be true
+      end
+    end
+
+    it 'does not accept 7z archives for Image' do
+      expect(validator.send(:valid_file_type?, '.7z', 'Image')).to be false
+    end
+  end
+
   describe '#initial_error_message' do
     let(:xlsx) { instance_double(Roo::Excelx) }
 

@@ -24,6 +24,8 @@ module Morphosource
           read_zip(&block)
         elsif tar?
           read_tar(&block)
+        elsif seven_zip?
+          read_seven_zip(&block)
         end
       end
 
@@ -61,6 +63,16 @@ module Morphosource
         end
       end
 
+      #
+      # Read 7z archive, yielding block for working with archive
+      #
+      # @param &block Code block interacting with archive
+      #
+      def read_seven_zip(&block)
+        archive_type = :seven_zip
+        yield(SevenZipArchive.new(file), archive_type) if block_given?
+      end
+
       # @!endgroup
       # @!group Archive extraction
 
@@ -79,6 +91,8 @@ module Morphosource
           extract_zip(extract_dest, files_to_extract, preserve_dir_structure)
         elsif tar?
           extract_tar(extract_dest, files_to_extract, preserve_dir_structure)
+        elsif seven_zip?
+          extract_seven_zip(extract_dest, files_to_extract, preserve_dir_structure)
         end
       end
 
@@ -134,6 +148,27 @@ module Morphosource
       end
 
       #
+      # Extract 7z archive files to destination, optionally preserving directory structure
+      #
+      # @param [String] extract_dest Folder destination, where to extract files
+      # @param [Array<String>] files_to_extract Optional, if provided, only listed files will be extracted
+      # @param [Boolean] preserve_dir_structure Preserve directory structure from archive? If not, extract all files to destination root
+      #
+      # @return [Array<String>] List of files extracted with file paths
+      #
+      def extract_seven_zip(extract_dest, files_to_extract = [], preserve_dir_structure = true)
+        files_extracted = []
+        read_seven_zip do |archive, _|
+          names = archive
+            .select { |f| f.file? && !File.basename(f.name).start_with?('.') }
+            .map(&:name)
+          names &= files_to_extract if files_to_extract.present?
+          files_extracted = seven_zip_write_entries(archive, names, extract_dest, preserve_dir_structure)
+        end
+        return files_extracted
+      end
+
+      #
       # Extract single file from archive to destination folder, optionally preserving directory structure
       #
       # @param [String] extract_dest Folder destination, where to extract file
@@ -154,6 +189,8 @@ module Morphosource
                 tar_write_entry(f.read, f_path)
               end
             end
+          elsif archive_type == :seven_zip
+            seven_zip_write_entries(archive, [file_name], extract_dest, preserve_dir_structure)
           end
         end
       end
@@ -200,15 +237,40 @@ module Morphosource
         end
       end
 
+      #
+      # Extract files from 7z archive to destination, refusing any file that would land outside destination.
+      #
+      # @param archive Morphosource::Files::SevenZipArchive 7z archive
+      # @param [Array<String>] names File names within archive to extract
+      # @param [String] extract_dest Folder destination, where to extract files
+      # @param [Boolean] preserve_dir_structure Preserve directory structure from archive? If not, extract to destination root
+      #
+      # @return [Array<String>] List of files extracted with file paths
+      #
+      def seven_zip_write_entries(archive, names, extract_dest, preserve_dir_structure)
+        dest_root = File.expand_path(extract_dest) + File::SEPARATOR
+        f_paths = names.map do |name|
+          f_path = File.join(extract_dest, preserve_dir_structure ? name : File.basename(name))
+          unless File.expand_path(f_path).start_with?(dest_root)
+            raise SevenZipArchive::Error, "Archive file #{name} would be extracted outside of destination #{extract_dest}"
+          end
+          f_path
+        end
+
+        archive.extract(extract_dest, names, preserve_dir_structure: preserve_dir_structure)
+        f_paths
+      end
+
       # @!endgroup
       # @!group Utility methods
 
       #
-      # Read single file from archive, returning either an input stream or file byte data
+      # Read single file from archive, returning either an input stream or file byte data.
+      # TAR and 7z files are read whole into memory: use extract_single_file instead for files that may be large.
       #
       # @param [String] file_name File name of file within archive to read, must include archive dir path if present
       #
-      # @return Rubyzip entry input stream (for ZIP) or file byte data (for TAR)
+      # @return Rubyzip entry input stream (for ZIP) or file byte data (for TAR and 7z)
       #
       def get_contents_file(file_name)
         read_archive do |archive, archive_type|
@@ -221,6 +283,8 @@ module Morphosource
                 return f.read
               end
             end
+          elsif archive_type == :seven_zip
+            return archive.read(file_name)
           end
         end
       end
@@ -322,6 +386,14 @@ module Morphosource
       # @return [Boolean] Whether Archive is ZIP or not
       def zip?
         archive_ext == ".zip"
+      end
+
+      #
+      # Is Archive 7z format, based on file extension
+      #
+      # @return [Boolean] Whether Archive is 7z or not
+      def seven_zip?
+        archive_ext == ".7z"
       end
     end
   end

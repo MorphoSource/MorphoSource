@@ -32,7 +32,7 @@ class CharacterizeNoDeriveJob < HeavyJob
         Rails.logger.debug "Running Blender characterization on #{file_set.characterization_proxy.id} (#{file_set.characterization_proxy.mime_type})"
         Hydra::Works::CharacterizationService.run(file_set.characterization_proxy, filepath, blender_options)
         Rails.logger.debug "Ran Blender characterization on #{file_set.characterization_proxy.id} (#{file_set.characterization_proxy.mime_type})"
-      elsif (ext =~ /\.(zip|tar)$/)
+      elsif (ext =~ /\.(zip|tar|7z)$/)
         Rails.logger.debug "Running archive contents characterization on #{file_set.characterization_proxy.id} (#{file_set.characterization_proxy.mime_type})"
         Hydra::Works::ArchiveContentsCharacterizationService.run(file_set.characterization_proxy, filepath)
         Rails.logger.debug "Ran archive contents characterization on #{file_set.characterization_proxy.id} (#{file_set.characterization_proxy.mime_type})"

@@ -34,11 +34,11 @@ module Morphosource
         end
 
         def archive_mime_types
-          ['application/zip', 'application/x-tar']
+          ['application/zip', 'application/x-tar', 'application/x-7z-compressed']
         end
 
         def volume_mime_types
-          ['application/zip', 'application/x-tar']
+          ['application/zip', 'application/x-tar', 'application/x-7z-compressed']
         end
       end
     end

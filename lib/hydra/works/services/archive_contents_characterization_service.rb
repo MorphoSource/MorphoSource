@@ -35,7 +35,7 @@ module Hydra::Works
         elsif gltf_inspect_mesh_file_types.include? File.extname(file_name).downcase
           # Extract all files to temp location and use gltf-inspect instead of FITS for characterization
           if File.extname(file_name).downcase == '.gltf'
-            @needs_cleanup = true
+            content.close if content.is_a?(File)
             @content = extract_representative_content_and_others
           end
           @parser_class, @tools = gltf_inspect_options
@@ -51,6 +51,7 @@ module Hydra::Works
 
       transfer_special_fields_to_object # places special fields (mime type, size, etc) in object from sub_object
     ensure
+      content.close if content.is_a?(File) && !content.closed?
       cleanup_tmp_files if @needs_cleanup
     end
 
@@ -105,7 +106,11 @@ module Hydra::Works
 
       # get io stream for representative file
       if representative_file_name.present?
-        representative_file_io = archive_service.get_contents_file(representative_file_name)
+        representative_file_io = if archive_service.seven_zip?
+          extract_representative_file(archive_service, representative_file_name)
+        else
+          archive_service.get_contents_file(representative_file_name)
+        end
       end
 
       return archive_service.all_contents_files,
@@ -143,10 +148,25 @@ module Hydra::Works
       wo_slash + a
     end
 
+    # Extract representative archive file to a tmp location, returning it as an open File.
+    # Hydra::FileCharacterization runs characterization tools directly on a File's path, so the file is never read into
+    # memory (unlike an input stream or byte data, which it copies to a temp file through memory).
+    def extract_representative_file(archive_service, name)
+      create_tmp_dir
+      archive_service.extract_single_file(tmp_dir_path, name)
+      File.open(File.join(tmp_dir_path, name))
+    end
+
+    # Create tmp location for extracted archive files, cleaned up after characterization
+    def create_tmp_dir
+      @needs_cleanup = true
+      @tmp_dir_path ||= Rails.root.join(Hyrax.config.derivatives_tmp_path, SecureRandom.uuid)
+      Dir.mkdir tmp_dir_path unless File.exist? tmp_dir_path
+    end
+
     # Extract all archive files to a tmp location
     def extract_representative_content_and_others
-      @tmp_dir_path = Rails.root.join(Hyrax.config.derivatives_tmp_path, SecureRandom.uuid)
-      Dir.mkdir tmp_dir_path unless File.exist? tmp_dir_path
+      create_tmp_dir
 
       extracted_files = Morphosource::Files::ArchiveService.new(source).extract_archive(tmp_dir_path)
       content_path = extracted_files.find { |f| f.include? file_name } # representative file in extracted files

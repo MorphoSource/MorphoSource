@@ -138,6 +138,26 @@ RSpec.describe MorphosourceHelper, type: :helper do
       it { expect(subject.content_length).to eq('') }
     end
 
+    context 'when HEAD returns an archive content type' do
+      {
+        'application/zip' => '.zip',
+        'application/x-tar' => '.tar',
+        'application/x-7z-compressed' => '.7z'
+      }.each do |content_type, file_ext|
+        context "with #{content_type}" do
+          before do
+            allow_any_instance_of(MorphosourceHelper::RemoteFileInfo)
+              .to receive(:fetch_headers).with(url, method: :head)
+              .and_return(build_response(200, 'Content-Type' => content_type))
+          end
+
+          subject { MorphosourceHelper::RemoteFileInfo.new(url) }
+
+          it { expect(subject.file_ext).to eq(file_ext) }
+        end
+      end
+    end
+
     context 'when a connection error occurs' do
       before do
         allow_any_instance_of(MorphosourceHelper::RemoteFileInfo)

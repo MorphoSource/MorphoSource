@@ -27,6 +27,9 @@ terms:
   - id: application/zip
     term: ZIP archive
     active: true
+  - id: application/x-7z-compressed
+    term: 7z archive
+    active: true
   # Image or Image Stack
   - id: application/dicom
     term: DICOM

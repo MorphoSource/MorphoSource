@@ -1,3 +1,5 @@
+require 'shellwords'
+
 module Morphosource::Derivatives
   class Extract7ZipError < RuntimeError
   end
@@ -21,8 +23,9 @@ module Morphosource::Derivatives
 
     protected
 
+    # Paths are shell-escaped, as file names may contain spaces or other shell characters
     def command
-      "7zz x -o\"#{dir_path}\" -y #{file}"
+      "7zz x -o#{Shellwords.escape(dir_path.to_s)} -y -- #{Shellwords.escape(file.to_s)}"
     end
 
     def post_process(raw_output)

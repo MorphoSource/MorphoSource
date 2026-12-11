@@ -119,6 +119,8 @@ module MorphosourceHelper
         ".wmv"
       when "application/x-tar"
         ".tar"
+      when "application/x-7z-compressed"
+        ".7z"
       else
         @message = "Unknown content_type #{content_type}"
         Rails.logger.debug("in file_extension_from_header: Unknown content_type #{content_type}")

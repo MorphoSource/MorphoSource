@@ -62,7 +62,7 @@ module Morphosource::Derivatives::Processors
         file_ext = File.extname(source_path).downcase
 
         # Extract representative mesh if source is archive
-        if file_ext == '.zip' || file_ext == '.tar'
+        if ['.zip', '.tar', '.7z'].include?(file_ext)
           extract_mesh_archive
           file_ext = File.extname(source_path).downcase # get ext of representative file in archive
         end

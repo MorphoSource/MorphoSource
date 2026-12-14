@@ -158,6 +158,16 @@ describe Morphosource::Derivatives::Processors::Mesh do
         end
       end
 
+      describe "OBJ (multi-file 7z) format" do
+        let(:file_name) { File.join(fixture_path, 'whale/whale-mpc-677-150k-4096-obj.7z') }
+
+        it "produces the derivative mesh with a non-zero filesize" do
+          subject.process
+          expect(File.exist?(derivative_path)).to be true
+          expect(File.size(derivative_path)).to be > 10000
+        end
+      end
+
       describe "complex mesh GLTF (multi-file ZIP) format" do
         let(:file_name) { File.join(fixture_path, 'whale/whale-mpc-677-150k-4096-gltf.zip') }
 
@@ -192,6 +202,16 @@ describe Morphosource::Derivatives::Processors::Mesh do
 
       describe "complex mesh GLTF (multi-file TAR) format" do
         let(:file_name) { File.join(fixture_path, 'whale/whale-mpc-677-150k-4096-gltf.tar') }
+
+        it "produces the derivative mesh with a non-zero filesize" do
+          subject.process
+          expect(File.exist?(derivative_path)).to be true
+          expect(File.size(derivative_path)).to be > 10000
+        end
+      end
+
+      describe "complex mesh GLTF (multi-file 7z) format" do
+        let(:file_name) { File.join(fixture_path, 'whale/whale-mpc-677-150k-4096-gltf.7z') }
 
         it "produces the derivative mesh with a non-zero filesize" do
           subject.process

@@ -609,6 +609,8 @@ module MorphosourceHelper
       end
     end
     return source.html_safe
+  rescue ActiveFedora::ObjectNotFoundError, Ldp::Gone
+    t('morphosource.collection.deleted_title', id: id)
   end
 
   def group_user_access_desc(role_category, access_override = nil)

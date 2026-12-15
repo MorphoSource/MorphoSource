@@ -1,57 +1,59 @@
 # frozen_string_literal: true
 
-# Mint Crossref DOIs for existing Media works that do not have one yet.
+# Mint a Crossref DOI for an existing Media work that does not have one yet.
 #
-# Accepts one or more Media, given as any mix of:
+# Each job mints exactly one DOI. perform_later accepts any mix of:
 #   - ID strings (or Valkyrie::IDs)
 #   - SolrDocuments
 #   - Solr hits (plain hashes, or ActiveFedora::SolrHit)
 #   - ActiveFedora objects
 #   - Valkyrie resources
-# individually, as several arguments, or in (nested) arrays:
+# individually, as several arguments, or in (nested) arrays, and enqueues one
+# job per unique Media:
 #
-#   MintMediaDoiJob.perform_later(media_id)
-#   MintMediaDoiJob.perform_later(solr_doc, media_object)
-#   MintMediaDoiJob.perform_later(media_ids)
+#   MintMediaDoiJob.perform_later(media_id)            # 1 job
+#   MintMediaDoiJob.perform_later(solr_doc, media)     # 2 jobs
+#   MintMediaDoiJob.perform_later(media_ids)           # one job per ID
 #
-# Everything is reduced to ID strings before the job is enqueued, so only IDs
-# are serialized into the queue and each Media is loaded fresh when the job runs.
-#
-# Media in one job are minted one after another. For large runs, enqueue
-# small batches so workers can process them in parallel:
-#
-#   media_ids.each_slice(25) { |batch| MintMediaDoiJob.perform_later(batch) }
+# Only ID strings are serialized into the queue; each Media is loaded fresh
+# when its job runs.
 class MintMediaDoiJob < Hyrax::ApplicationJob
   queue_as Hyrax.config.update_slow_queue_name
 
-  before_enqueue do |job|
-    job.arguments = job.class.media_ids_for(*job.arguments)
+  # Fans out to one job per Media.
+  #
+  # @return [Array<MintMediaDoiJob, false>] the enqueued jobs
+  # @raise [ArgumentError] for input with no recognizable ID
+  def self.perform_later(*works)
+    media_ids_for(*works).map { |id| super(id) }
   end
 
-  # @param works [Array<String, Valkyrie::ID, SolrDocument, Hash, ActiveFedora::SolrHit,
-  #   ActiveFedora::Base, Valkyrie::Resource, Array>]
-  # @return [Hash{String => String}] Media ID => newly minted DOI
-  # @raise [StandardError] if any Media failed; the others are still minted,
-  #   and retrying the job skips Media that already have a DOI
-  def perform(*works)
-    ids = self.class.media_ids_for(*works)
-    minted = {}
-    failures = {}
+  # Safety net for enqueue paths that bypass .perform_later above
+  # (e.g. MintMediaDoiJob.set(wait: 1.hour).perform_later(...)):
+  # still serialize only an ID, and refuse to put several Media in one job.
+  before_enqueue do |job|
+    job.arguments = [job.class.single_media_id(*job.arguments)]
+  end
 
-    ids.each do |id|
-      doi = mint(id)
-      minted[id] = doi if doi
-    rescue StandardError => e
-      failures[id] = e.message
-      Rails.logger.error("Error minting DOI for Media #{id}: #{e.message}")
+  # @param work [String, Valkyrie::ID, SolrDocument, Hash, ActiveFedora::SolrHit,
+  #   ActiveFedora::Base, Valkyrie::Resource]
+  # @return [String, nil] the new DOI, or nil if the Media already had one
+  # @raise [StandardError] if minting fails, so the job lands in the failed queue
+  def perform(work)
+    media_id = self.class.single_media_id(work)
+    media = Media.find(media_id)
+    if media.doi.present?
+      Rails.logger.info("DOI for Media #{media_id} exists already")
+      return
     end
 
-    if failures.any?
-      details = failures.map { |id, message| "#{id} (#{message})" }.join('; ')
-      raise StandardError, "Failed to mint DOIs for #{failures.size} of #{ids.size} Media: #{details}"
-    end
+    result = media.mint_doi(target_url(media_id))
 
-    minted
+    # DoiBehavior#mint_doi rescues errors and returns them instead of raising
+    raise result if result.is_a?(Exception)
+    raise StandardError, "No DOI returned for Media #{media_id}" if result.blank?
+
+    result
   end
 
   # Reduces any supported input (see class docs) to a flat, unique list of ID strings.
@@ -59,6 +61,15 @@ class MintMediaDoiJob < Hyrax::ApplicationJob
   # @raise [ArgumentError] for input with no recognizable ID
   def self.media_ids_for(*works)
     works.flat_map { |work| work.is_a?(Array) ? media_ids_for(*work) : [media_id_for(work)] }.uniq
+  end
+
+  # @raise [ArgumentError] unless the input resolves to exactly one Media
+  def self.single_media_id(*works)
+    ids = media_ids_for(*works)
+    return ids.first if ids.one?
+
+    raise ArgumentError, "MintMediaDoiJob mints one DOI per job but got #{ids.size} Media; " \
+                         "use MintMediaDoiJob.perform_later to enqueue one job each"
   end
 
   def self.media_id_for(work)
@@ -74,23 +85,6 @@ class MintMediaDoiJob < Hyrax::ApplicationJob
   private_class_method :media_id_for
 
   private
-
-  # @return [String, nil] the new DOI, or nil if the Media already had one
-  def mint(media_id)
-    media = Media.find(media_id)
-    if media.doi.present?
-      Rails.logger.info("DOI for Media #{media_id} exists already")
-      return
-    end
-
-    result = media.mint_doi(target_url(media_id))
-
-    # DoiBehavior#mint_doi rescues errors and returns them instead of raising
-    raise result if result.is_a?(Exception)
-    raise StandardError, 'no DOI returned' if result.blank?
-
-    result
-  end
 
   def target_url(media_id)
     Rails.application.routes.url_helpers.media_showcase_url(

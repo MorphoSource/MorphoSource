@@ -8,15 +8,13 @@
 #   - Solr hits (plain hashes, or ActiveFedora::SolrHit)
 #   - ActiveFedora objects
 #   - Valkyrie resources
-# individually, as several arguments, or in (nested) arrays, and enqueues one
-# job per unique Media:
+# and enqueues one job per unique Media:
 #
 #   MintMediaDoiJob.perform_later(media_id)            # 1 job
 #   MintMediaDoiJob.perform_later(solr_doc, media)     # 2 jobs
 #   MintMediaDoiJob.perform_later(media_ids)           # one job per ID
-#
-# Only ID strings are serialized into the queue; each Media is loaded fresh
-# when its job runs.
+
+
 class MintMediaDoiJob < Hyrax::ApplicationJob
   queue_as Hyrax.config.update_slow_queue_name
 
@@ -29,8 +27,6 @@ class MintMediaDoiJob < Hyrax::ApplicationJob
   end
 
   # Safety net for enqueue paths that bypass .perform_later above
-  # (e.g. MintMediaDoiJob.set(wait: 1.hour).perform_later(...)):
-  # still serialize only an ID, and refuse to put several Media in one job.
   before_enqueue do |job|
     job.arguments = [job.class.single_media_id(*job.arguments)]
   end
@@ -56,8 +52,6 @@ class MintMediaDoiJob < Hyrax::ApplicationJob
     result
   end
 
-  # Reduces any supported input (see class docs) to a flat, unique list of ID strings.
-  #
   # @raise [ArgumentError] for input with no recognizable ID
   def self.media_ids_for(*works)
     works.flat_map { |work| work.is_a?(Array) ? media_ids_for(*work) : [media_id_for(work)] }.uniq

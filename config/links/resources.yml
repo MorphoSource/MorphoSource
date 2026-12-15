@@ -1,6 +1,6 @@
 # List of external document URLs for front page resources menu
 - label: hyrax.controls.links.resources.api
-  url: https://morphosource.stoplight.io/docs/morphosource-api/rm6bqdolcidct-morpho-source-rest-api
+  url: https://www.morphosource.org/api/docs/
   header: true
   footer: true
 - label: hyrax.controls.links.resources.terms_vocabulary

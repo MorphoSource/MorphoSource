@@ -11,7 +11,7 @@ Rate limit: please do not exceed 1 request per second. Bulk access should use th
 ## Available data
 
 - [OpenAPI 3.1 spec](https://raw.githubusercontent.com/MorphoSource/morphosource-api/refs/heads/master/MorphoSource-REST-API.yaml) — machine-readable REST API schema
-- [Public API documentation](https://morphosource.stoplight.io/docs/morphosource-api/rm6bqdolcidct-morpho-source-rest-api) — human-readable API reference
+- [Public API documentation](https://www.morphosource.org/api/docs/) — human-readable API reference
 - [Terms of use](https://www.morphosource.org/terms)
 
 ## Not available for scraping

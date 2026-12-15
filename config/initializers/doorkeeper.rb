@@ -71,4 +71,6 @@ Doorkeeper.configure do
   # Use PKCE for increased security (required for public clients / OIDC)
   allow_blank_redirect_uri false
   force_pkce
+  # Only accept S256 challenges; Doorkeeper also allows the weaker "plain" method by default.
+  pkce_code_challenge_methods %w[S256]
 end

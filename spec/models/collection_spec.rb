@@ -255,6 +255,56 @@ RSpec.describe Collection, type: :model do
     end
   end
 
+  describe '#remove_access_grants' do
+    it 'enqueues grant removal when a team or project is destroyed' do
+      team_id = team.id
+      expect(Morphosource::RemoveCollectionAccessGrantsJob).to receive(:enqueue_for).with(team_id, roles: Collection::DEFAULT_GROUP_ROLES)
+
+      team.destroy
+    end
+
+    it 'enqueues grant removal for all five roles and deletes the Roles when an organization is destroyed' do
+      organization = FactoryBot.create(:organization_collection)
+      expect(Morphosource::RemoveCollectionAccessGrantsJob).to receive(:enqueue_for).with(organization.id, roles: Collection::DEFAULT_GROUP_ROLES)
+
+      expect { organization.destroy }.to change { Role.where('name LIKE ?', "#{organization.id}_%").count }.from(5).to(0)
+    end
+
+    it 'enqueues grant removal for managers and viewers only and deletes the Roles when a media list is destroyed' do
+      list = FactoryBot.create(:media_list)
+      expect(Morphosource::RemoveCollectionAccessGrantsJob).to receive(:enqueue_for).with(list.id, roles: %w[managers viewers])
+
+      expect { list.destroy }.to change { Role.where('name LIKE ?', "#{list.id}_%").count }.from(2).to(0)
+    end
+
+    it 'enqueues grant removal for managers and viewers only and deletes the Roles when a sequential section list is destroyed' do
+      list = FactoryBot.create(:sequential_section_list, depositor: user.ms_id)
+      expect(Morphosource::RemoveCollectionAccessGrantsJob).to receive(:enqueue_for).with(list.id, roles: %w[managers viewers])
+
+      expect { list.destroy }.to change { Role.where('name LIKE ?', "#{list.id}_%").count }.from(2).to(0)
+    end
+
+    it 'does not enqueue grant removal for other collection types' do
+      another = Collection.create(title: ['Another'], collection_type_gid: another_collection_type.to_global_id, depositor: user.ms_id)
+      expect(Morphosource::RemoveCollectionAccessGrantsJob).not_to receive(:enqueue_for)
+
+      another.destroy
+    end
+
+    it 'removes the team groups from a Media that is not a team member' do
+      team.create_collection_groups
+      media.edit_groups += [team.managers_group.name, 'admin']
+      media.read_groups += [team.viewers_group.name]
+      media.save!
+
+      team.destroy
+
+      media.reload
+      expect(media.edit_groups).to eq(['admin'])
+      expect(media.read_groups).to be_empty
+    end
+  end
+
   describe '#add_member_objects' do
     let(:works)     { [media, media2, media3] }
     let(:work_ids)  { [media.id, media2.id, media3.id] }

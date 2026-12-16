@@ -4,8 +4,7 @@ require 'rails_helper'
 
 RSpec.describe MintMediaDoiJob do
   before do
-    allow(ENV).to receive(:[]).and_call_original
-    allow(ENV).to receive(:[]).with('HOST_NAME').and_return('www.example.org')
+    allow(Hyrax.config).to receive(:host_name).and_return('www.example.org')
   end
 
   def stub_media(id, doi: [], mint_result: "10.1234/#{id}")
@@ -140,6 +139,12 @@ RSpec.describe MintMediaDoiJob do
       stub_media('m1', mint_result: nil)
 
       expect { described_class.perform_now('m1') }.to raise_error(StandardError, /No DOI returned for Media m1/)
+    end
+
+    it 'raises when the Media does not exist' do
+      allow(Media).to receive(:find).with('missing').and_raise(ActiveFedora::ObjectNotFoundError)
+
+      expect { described_class.perform_now('missing') }.to raise_error(ActiveFedora::ObjectNotFoundError)
     end
   end
 end

@@ -13,14 +13,14 @@
 #   MintMediaDoiJob.perform_later(media_id)            # 1 job
 #   MintMediaDoiJob.perform_later(solr_doc, media)     # 2 jobs
 #   MintMediaDoiJob.perform_later(media_ids)           # one job per ID
-
-
 class MintMediaDoiJob < Hyrax::ApplicationJob
   queue_as Hyrax.config.update_slow_queue_name
 
   # Fans out to one job per Media.
   #
-  # @return [Array<MintMediaDoiJob, false>] the enqueued jobs
+  # Overrides ActiveJob's .perform_later, which returns a single job.
+  #
+  # @return [Array<MintMediaDoiJob>] the enqueued jobs, one per Media
   # @raise [ArgumentError] for input with no recognizable ID
   def self.perform_later(*works)
     media_ids_for(*works).map { |id| super(id) }
@@ -52,6 +52,8 @@ class MintMediaDoiJob < Hyrax::ApplicationJob
     result
   end
 
+  # Public so that before_enqueue (and the specs) can call it.
+  #
   # @raise [ArgumentError] for input with no recognizable ID
   def self.media_ids_for(*works)
     works.flat_map { |work| work.is_a?(Array) ? media_ids_for(*work) : [media_id_for(work)] }.uniq
@@ -82,7 +84,7 @@ class MintMediaDoiJob < Hyrax::ApplicationJob
 
   def target_url(media_id)
     Rails.application.routes.url_helpers.media_showcase_url(
-      id: media_id, host: ENV['HOST_NAME'], protocol: 'https'
+      id: media_id, host: Hyrax.config.host_name, protocol: 'https'
     )
   end
 end

@@ -79,40 +79,26 @@ module BatchSubmissionTools
                 ::BiologicalSpecimen.exists?(id)
               )
               ::BiologicalSpecimen.find(id)
-            elsif (
-                initial_attrs[:occurrence_id].present? && 
-                ( oi_bsos = ::BiologicalSpecimen.where(
-                    occurrence_id: initial_attrs[:occurrence_id].to_s
-                  )
-                ).present?
-              )
-              # OID is specified in the submission, and a bso is found with matching OID
-              Rails.logger.debug('found bso matching OID')
-              oi_bsos.first 
             else
-              if initial_attrs[:occurrence_id].present? 
-                # if OID is specified, but no BSO with matching OID is found in the previous block, 
-                # there is no need to look up by darwin core triplets because OID will not match anyway
-                nil
-              else
-                if initial_attrs[:catalog_number].present? 
-                  cc_bsos = ::BiologicalSpecimen.where(
-                    catalog_number: initial_attrs[:catalog_number].to_s,
-                    collection_code: initial_attrs[:collection_code].to_s,
-                    institution_code: initial_attrs[:institution_code].to_s
-                  )
-                  if cc_bsos.present?
-                    Rails.logger.debug('found bso matching darwin core triplets')
-                    cc_bsos.first
-                  else
-                    nil
-                  end
-                else
-                  nil
-                end
-              end
+              self.class.find_existing(initial_attrs)
             end
 
+        end
+
+        # Existing specimen a batch row without an ms_id is matched to; shared with BatchFileValidator.
+        # @param [Hash] initial_attrs - the row's biological_specimen values (arrays of strings)
+        # @return [BiologicalSpecimen, nil]
+        def self.find_existing(initial_attrs)
+          if initial_attrs[:occurrence_id].present?
+            # if OID is specified but no BSO matches it, there is no need to look up by darwin core triplets
+            ::BiologicalSpecimen.where(occurrence_id: initial_attrs[:occurrence_id].to_s).first
+          elsif initial_attrs[:catalog_number].present?
+            ::BiologicalSpecimen.where(
+              catalog_number: initial_attrs[:catalog_number].to_s,
+              collection_code: initial_attrs[:collection_code].to_s,
+              institution_code: initial_attrs[:institution_code].to_s
+            ).first
+          end
         end
 
         def import_work

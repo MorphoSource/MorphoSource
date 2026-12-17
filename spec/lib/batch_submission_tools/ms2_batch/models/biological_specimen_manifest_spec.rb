@@ -36,6 +36,37 @@ RSpec.describe BatchSubmissionTools::Ms2Batch::Models::BiologicalSpecimenManifes
     end
   end
 
+  describe '.find_existing' do
+    let(:specimen) { instance_double(BiologicalSpecimen) }
+    let(:triplet_query) { { catalog_number: '["1"]', collection_code: '["C1"]', institution_code: '["SHEET"]' } }
+
+    it 'returns the specimen matching the occurrence ID' do
+      allow(BiologicalSpecimen).to receive(:where).with(occurrence_id: "[\"#{occurrence_id}\"]").and_return([specimen])
+
+      expect(described_class.find_existing(initial_attrs)).to eq(specimen)
+    end
+
+    it 'does not fall back to the triplet when the occurrence ID matches nothing' do
+      allow(BiologicalSpecimen).to receive(:where).with(occurrence_id: "[\"#{occurrence_id}\"]").and_return([])
+
+      expect(described_class.find_existing(initial_attrs)).to be_nil
+      expect(BiologicalSpecimen).not_to have_received(:where).with(triplet_query)
+    end
+
+    it 'returns the specimen matching institution code, collection code and catalog number when the OID is blank' do
+      allow(BiologicalSpecimen).to receive(:where).with(triplet_query).and_return([specimen])
+
+      expect(described_class.find_existing(initial_attrs.merge(occurrence_id: []))).to eq(specimen)
+    end
+
+    it 'returns nil without a lookup when neither OID nor catalog number is given' do
+      allow(BiologicalSpecimen).to receive(:where)
+
+      expect(described_class.find_existing(initial_attrs.merge(occurrence_id: [], catalog_number: []))).to be_nil
+      expect(BiologicalSpecimen).not_to have_received(:where)
+    end
+  end
+
   [:org_mismatch, :not_found].each do |status|
     context "when the resolver returns #{status}" do
       before do

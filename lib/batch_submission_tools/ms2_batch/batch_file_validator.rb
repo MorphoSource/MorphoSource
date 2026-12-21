@@ -405,6 +405,11 @@ module BatchSubmissionTools
               error_msg = "biological_specimen.institution_code: Does not match the institution code from the organization: #{org_for_row.institution_code.join(', ')}"
             end
           end
+        when "biological_specimen.occurrence_id", "biological_specimen.catalog_number"
+          if val.present?
+            error_msg = error_by_type(field_name, val)
+            error_msg = existing_specimen_organization_error(field_name, current_row) if error_msg.blank?
+          end
         when /^imaging_event\.(.*)$/
           case $1
           when /^(ct|photogrammetry|photography)\.(.*)$/
@@ -798,6 +803,36 @@ module BatchSubmissionTools
           end
         end
         return nil
+      end
+
+      # Error if a row without biological_specimen.ms_id or media.parent_ms_id would be matched at ingest to an existing
+      # specimen in another organization. Reported once per row: on the occurrence_id cell if the row has an OID
+      # (ingest matches by OID only), otherwise on the catalog_number cell.
+      def existing_specimen_organization_error(field_name, row_num)
+        occurrence_id = cell_value(row_num, field_column("biological_specimen.occurrence_id"))
+        return nil if field_name == "biological_specimen.catalog_number" && occurrence_id.present?
+        return nil if cell_value(row_num, field_column("biological_specimen.ms_id")).present?
+        return nil if cell_value(row_num, field_column("media.parent_ms_id")).present?
+
+        specimen = BatchSubmissionTools::Ms2Batch::Models::BiologicalSpecimenManifest.find_existing(specimen_attrs_for_row(row_num))
+        return nil if specimen.nil?
+
+        org_for_row = organization_for_row(row_num)
+        if !org_for_row.present?
+          "#{field_name}: No organization information provided, can not evaluate existing biological specimen."
+        elsif specimen.organization_id&.first != org_for_row.id
+          matched_by = occurrence_id.present? ? "occurrence ID" : "institution code, collection code and catalog number"
+          specimen_org = specimen.organizations.first
+          specimen_org_label = specimen_org ? "#{specimen_org.title.first} (#{specimen_org.id})" : "no organization"
+          "#{field_name}: Existing biological specimen #{specimen.id} (matched by #{matched_by}) is associated with an organization different from the one you have selected: #{specimen_org_label}."
+        end
+      end
+
+      # The row's specimen match fields in the shape the batch parser gives BiologicalSpecimenManifest (blank -> [])
+      def specimen_attrs_for_row(row_num)
+        %w[occurrence_id institution_code collection_code catalog_number].to_h do |field|
+          [field.to_sym, Array(cell_value(row_num, field_column("biological_specimen.#{field}")).presence)]
+        end
       end
 
       # For experimental multi-device multi-org sheets, get Device for row or return nil if not present

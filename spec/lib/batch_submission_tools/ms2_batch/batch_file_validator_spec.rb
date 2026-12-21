@@ -443,6 +443,99 @@ RSpec.describe BatchSubmissionTools::Ms2Batch::BatchFileValidator do
         )
       end
     end
+
+    context 'with a row matching an existing specimen by occurrence ID or catalog number' do
+      let(:manifest_class) { BatchSubmissionTools::Ms2Batch::Models::BiologicalSpecimenManifest }
+      let(:specimen_org) { instance_double(OrganizationCollection, id: 'ORG1', title: ['org 1']) }
+      let(:specimen) do
+        instance_double(BiologicalSpecimen, id: '000200302', organization_id: ['ORG1'], organizations: [specimen_org])
+      end
+      let(:oid) { 'https://arctos.database.museum/guid/MVZ:Bird:177830' }
+      let(:triplet_attrs) do
+        { occurrence_id: [], institution_code: ['MVZ'], collection_code: ['Ornithology'], catalog_number: ['MVZ:Bird:177830'] }
+      end
+
+      def stub_cells(values)
+        values.each do |field, value|
+          allow(validator).to receive(:cell_value).with(8, validator.send(:field_column, field)).and_return(value)
+        end
+      end
+
+      before do
+        allow(validator).to receive(:cell_value).and_return(nil)
+        allow(validator).to receive(:organization_for_row).with(8).and_return(instance_double(OrganizationCollection, id: 'ORG2'))
+        stub_cells(
+          'biological_specimen.institution_code' => 'MVZ',
+          'biological_specimen.collection_code' => 'Ornithology',
+          'biological_specimen.catalog_number' => 'MVZ:Bird:177830'
+        )
+        allow(manifest_class).to receive(:find_existing).and_return(nil)
+      end
+
+      it 'returns an error on the occurrence_id cell when the OID matches a specimen in another organization' do
+        stub_cells('biological_specimen.occurrence_id' => oid)
+        allow(manifest_class).to receive(:find_existing).with(triplet_attrs.merge(occurrence_id: [oid])).and_return(specimen)
+
+        error_msg, _warn_msg = error_for('biological_specimen.occurrence_id', oid)
+
+        expect(error_msg).to eq(
+          'biological_specimen.occurrence_id: Existing biological specimen 000200302 (matched by occurrence ID) is associated with an organization different from the one you have selected: org 1 (ORG1).'
+        )
+      end
+
+      it 'returns an error on the catalog_number cell when a blank-OID row matches a specimen in another organization' do
+        allow(manifest_class).to receive(:find_existing).with(triplet_attrs).and_return(specimen)
+
+        error_msg, _warn_msg = error_for('biological_specimen.catalog_number', 'MVZ:Bird:177830')
+
+        expect(error_msg).to eq(
+          'biological_specimen.catalog_number: Existing biological specimen 000200302 (matched by institution code, collection code and catalog number) is associated with an organization different from the one you have selected: org 1 (ORG1).'
+        )
+      end
+
+      it 'does not check the catalog_number cell when the row has an OID' do
+        stub_cells('biological_specimen.occurrence_id' => oid)
+
+        error_msg, _warn_msg = error_for('biological_specimen.catalog_number', 'MVZ:Bird:177830')
+
+        expect(error_msg).to be_blank
+        expect(manifest_class).not_to have_received(:find_existing)
+      end
+
+      it 'returns no error when the matched specimen is in the selected organization' do
+        allow(validator).to receive(:organization_for_row).with(8).and_return(instance_double(OrganizationCollection, id: 'ORG1'))
+        allow(manifest_class).to receive(:find_existing).with(triplet_attrs).and_return(specimen)
+
+        error_msg, _warn_msg = error_for('biological_specimen.catalog_number', 'MVZ:Bird:177830')
+
+        expect(error_msg).to be_blank
+      end
+
+      it 'returns no error when no existing specimen matches' do
+        error_msg, _warn_msg = error_for('biological_specimen.catalog_number', 'MVZ:Bird:177830')
+
+        expect(error_msg).to be_blank
+        expect(manifest_class).to have_received(:find_existing).with(triplet_attrs)
+      end
+
+      it 'skips the lookup when the row gives biological_specimen.ms_id' do
+        stub_cells('biological_specimen.ms_id' => '000200302')
+
+        error_msg, _warn_msg = error_for('biological_specimen.catalog_number', 'MVZ:Bird:177830')
+
+        expect(error_msg).to be_blank
+        expect(manifest_class).not_to have_received(:find_existing)
+      end
+
+      it 'skips the lookup when the row gives media.parent_ms_id' do
+        stub_cells('media.parent_ms_id' => '000200303')
+
+        error_msg, _warn_msg = error_for('biological_specimen.catalog_number', 'MVZ:Bird:177830')
+
+        expect(error_msg).to be_blank
+        expect(manifest_class).not_to have_received(:find_existing)
+      end
+    end
   end
 
   describe '#valid_file_type?' do

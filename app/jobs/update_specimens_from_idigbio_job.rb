@@ -49,8 +49,13 @@ class UpdateSpecimensFromIdigbioJob < Hyrax::ApplicationJob
   def specimen_result(limit = DEFAULT_LIMIT)
     qry = "has_model_ssim:BiologicalSpecimen AND occurrence_id_tesim:* AND -gbif_occurrence_key_tesim:*"
     fields = "id, occurrence_id_tesim, organization_id_tesim, canonical_taxonomy_tesim, taxonomy_id_tesim, idigbio_uuid_tesim, idigbio_recordset_id_tesim, vouchered_tesim, institution_code_tesim, collection_code_tesim, catalog_number_tesim, related_url_tesim, creator_tesim, periodic_time_tesim, original_location_tesim, sex_tesim, latitude_tesim, longitude_tesim, remote_source_tesim, gbif_occurrence_key_tesim, gbif_dataset_key_tesim"
-    slices = ActiveFedora::SolrService.query(qry, rows: 999999, fl: fields, sort: 'id asc').each_slice(limit).to_a
-    slices.empty? ? [] : slices[(Time.now.to_i / 1.week.to_i) % slices.size]
+    # Sorting on id in Solr un-inverts it into the heap (no docValues), so fetch ids unsorted and sort them here
+    ids = ActiveFedora::SolrService.query(qry, rows: 999999, fl: 'id').map(&:id).sort
+    return [] if ids.empty?
+    slices = ids.each_slice(limit).to_a
+    slice = slices[(Time.now.to_i / 1.week.to_i) % slices.size]
+    # POST because a 10,000-id terms list is too long for a GET URL
+    ActiveFedora::SolrService.query("{!terms f=id}#{slice.join(',')}", rows: slice.size, fl: fields, method: :post).sort_by(&:id)
   end
 
   private

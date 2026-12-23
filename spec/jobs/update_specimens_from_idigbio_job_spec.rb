@@ -65,6 +65,23 @@ RSpec.describe UpdateSpecimensFromIdigbioJob do
         allow(Time).to receive(:now).and_return(Time.at(2.weeks.to_i))
         expect(subject.specimen_result(2).map { |doc| doc['id'] }).to eq(ids_in_order.first(2))
       end
+
+      it 'does not ask Solr to sort or to return more than ids for the full list' do
+        expect(ActiveFedora::SolrService).to receive(:query).twice.and_wrap_original do |original, query, args|
+          expect(args).not_to have_key(:sort)
+          expect(args[:fl]).to eq('id') unless query.start_with?('{!terms')
+          original.call(query, args)
+        end
+        subject.specimen_result(2)
+      end
+    end
+
+    context 'when no specimen needs syncing' do
+      before { bso.update(gbif_occurrence_key: ['456']) }
+
+      it 'returns an empty result' do
+        expect(subject.specimen_result).to eq([])
+      end
     end
   end
 
